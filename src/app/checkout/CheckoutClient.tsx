@@ -230,7 +230,6 @@ export default function CheckoutClient() {
 
       const data: ShippingResponse = response?.data;
 
-
       // =====================================
       // GLOBAL FLAGS
       // =====================================
@@ -443,12 +442,10 @@ export default function CheckoutClient() {
       const payRes = await paymentService.initiatePayment(
         session.id || targetOrderId,
       );
-      
 
       const responseData: PaymentInitiateResponse & {
         paymentSessionId?: string;
       } = payRes?.data || payRes;
-
 
       toast.dismiss(toastId);
 
@@ -694,123 +691,123 @@ export default function CheckoutClient() {
 
         {/* 🔥 ZOMATO STYLE BANNER */}
 
-       <div className="mb-5 rounded-2xl border overflow-hidden">
-  <div
-    className={`p-4 ${
-      isBypass
-        ? paymentMethod === "PREPAID"
-          ? isFreeDeliveryUnlocked
-            ? "bg-green-50"
-            : "bg-amber-50"
-          : "bg-orange-50"
-        : "bg-blue-50"
-    }`}
-  >
-    <div className="flex gap-3">
-      <div
-        className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-          isBypass
-            ? paymentMethod === "PREPAID"
-              ? isFreeDeliveryUnlocked
-                ? "bg-green-100 text-green-600"
-                : "bg-amber-100 text-amber-600"
-              : "bg-orange-100 text-orange-600"
-            : "bg-blue-100 text-blue-600"
-        }`}
-      >
-        {isBypass ? (
-          paymentMethod === "PREPAID" ? (
-            <BadgePercent size={18} />
-          ) : (
-            <ShieldCheck size={18} />
-          )
-        ) : (
-          <Truck size={18} />
-        )}
-      </div>
-
-      <div className="flex-1">
-        {/* ===================================== */}
-        {/* LIVE COURIER MODE */}
-        {/* ===================================== */}
-
-        {!isBypass ? (
-          <>
-            <p className="font-semibold text-sm text-blue-700">
-              Delivery charges calculated by courier partner
-            </p>
-
-            <p className="text-xs text-blue-600 mt-1">
-              Shipping rates are dynamically provided by courier services.
-            </p>
-          </>
-        ) : paymentMethod === "COD" ? (
-          <>
-            <p className="font-semibold text-sm text-gray-900">
-              Select Prepaid for FREE Delivery
-            </p>
-
-            <p className="text-xs text-gray-600 mt-1">
-              COD orders include additional handling charges.
-            </p>
-          </>
-        ) : isFreeDeliveryUnlocked ? (
-          <>
-            <p className="font-semibold text-sm text-green-700">
-              🎉 Free Delivery Unlocked
-            </p>
-
-            <p className="text-xs text-green-600 mt-1">
-              You saved delivery charges on this order.
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="font-semibold text-sm text-gray-900">
-              Add{" "}
-              <span className="text-[#217A6E]">
-                ₹{amountNeededForFreeDelivery.toFixed(0)}
-              </span>{" "}
-              more for FREE delivery
-            </p>
-
-            <p className="text-xs text-gray-500 mt-1">
-              Applicable only on prepaid orders.
-            </p>
-          </>
-        )}
-
-        {/* ===================================== */}
-        {/* PROGRESS BAR ONLY FOR BYPASS */}
-        {/* ===================================== */}
-
-        {isBypass &&
-          paymentMethod === "PREPAID" && (
-            <div className="mt-3">
-              <div className="w-full h-2 rounded-full bg-white/80 overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-500 ${
-                    isFreeDeliveryUnlocked
-                      ? "bg-green-500"
-                      : "bg-[#217A6E]"
-                  }`}
-                  style={{
-                    width: `${deliveryProgress}%`,
-                  }}
-                />
+        <div className="mb-5 rounded-2xl border overflow-hidden">
+          <div
+            className={`p-4 ${
+              isBypass
+                ? paymentMethod === "PREPAID"
+                  ? isFreeDeliveryUnlocked
+                    ? "bg-green-50"
+                    : "bg-amber-50"
+                  : "bg-orange-50"
+                : "bg-blue-50"
+            }`}
+          >
+            <div className="flex gap-3">
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                  isBypass
+                    ? paymentMethod === "PREPAID"
+                      ? isFreeDeliveryUnlocked
+                        ? "bg-green-100 text-green-600"
+                        : "bg-amber-100 text-amber-600"
+                      : "bg-orange-100 text-orange-600"
+                    : "bg-blue-100 text-blue-600"
+                }`}
+              >
+                {isBypass ? (
+                  paymentMethod === "PREPAID" ? (
+                    <BadgePercent size={18} />
+                  ) : (
+                    <ShieldCheck size={18} />
+                  )
+                ) : (
+                  <Truck size={18} />
+                )}
               </div>
 
-              <div className="flex justify-between mt-1 text-[11px] text-gray-500">
-                <span>₹0</span>
+              <div className="flex-1">
+                {/* ===================================== */}
+                {/* LIVE COURIER MODE */}
+                {/* ===================================== */}
 
-                <span>₹{freeDeliveryThreshold}</span>
+                {!isBypass ? (
+                  <>
+                    <p className="font-semibold text-sm text-blue-700">
+                      Delivery charges calculated by courier partner
+                    </p>
+
+                    <p className="text-xs text-blue-600 mt-1">
+                      Shipping rates are dynamically provided by courier
+                      services.
+                    </p>
+                  </>
+                ) : paymentMethod === "COD" ? (
+                  <>
+                    <p className="font-semibold text-sm text-gray-900">
+                      Select Prepaid for FREE Delivery
+                    </p>
+
+                    <p className="text-xs text-gray-600 mt-1">
+                      COD orders include additional handling charges.
+                    </p>
+                  </>
+                ) : isFreeDeliveryUnlocked ? (
+                  <>
+                    <p className="font-semibold text-sm text-green-700">
+                      🎉 Free Delivery Unlocked
+                    </p>
+
+                    <p className="text-xs text-green-600 mt-1">
+                      You saved delivery charges on this order.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-semibold text-sm text-gray-900">
+                      Add{" "}
+                      <span className="text-[#217A6E]">
+                        ₹{amountNeededForFreeDelivery.toFixed(0)}
+                      </span>{" "}
+                      more for FREE delivery
+                    </p>
+
+                    <p className="text-xs text-gray-500 mt-1">
+                      Applicable only on prepaid orders.
+                    </p>
+                  </>
+                )}
+
+                {/* ===================================== */}
+                {/* PROGRESS BAR ONLY FOR BYPASS */}
+                {/* ===================================== */}
+
+                {isBypass && paymentMethod === "PREPAID" && (
+                  <div className="mt-3">
+                    <div className="w-full h-2 rounded-full bg-white/80 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-500 ${
+                          isFreeDeliveryUnlocked
+                            ? "bg-green-500"
+                            : "bg-[#217A6E]"
+                        }`}
+                        style={{
+                          width: `${deliveryProgress}%`,
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex justify-between mt-1 text-[11px] text-gray-500">
+                      <span>₹0</span>
+
+                      <span>₹{freeDeliveryThreshold}</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-          )}
-      </div>
-    </div>
-  </div>
-</div>
+          </div>
+        </div>
 
         {/* ITEMS */}
 
@@ -832,8 +829,7 @@ export default function CheckoutClient() {
           ))}
         </div>
 
-        {/* DELIVERY */}
-
+        {/*     
         <div className="border-t pt-5 mb-5">
           <h3 className="font-semibold mb-3 flex items-center gap-2">
             <Truck size={18} className="text-[#217A6E]" />
@@ -920,7 +916,7 @@ export default function CheckoutClient() {
               ))}
             </div>
           )}
-        </div>
+        </div> */}
 
         {/* PAYMENT */}
 
@@ -945,10 +941,12 @@ export default function CheckoutClient() {
 
                 <div>
                   <p className="font-medium text-sm">Pay Online</p>
-
-                  <p className="text-xs text-green-600">
-                    Eligible for free delivery
-                  </p>
+ <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                      <p className="text-xs text-amber-700">
+                        📞 Our team will call to verify your order. Any applicable delivery charges will be confirmed before dispatch.
+                      </p>
+                    </div>
+                 
                 </div>
               </div>
             </label>
@@ -978,10 +976,10 @@ export default function CheckoutClient() {
                         : "Extra charges may apply"}
                     </p>
                     <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-    <p className="text-xs text-amber-700">
-      📞 Our team will call you shortly to verify your order before dispatch.
-    </p>
-  </div>
+                      <p className="text-xs text-amber-700">
+                        📞 Our team will call to verify your order. Any applicable delivery charges will be confirmed before dispatch.
+                      </p>
+                    </div>
                   </div>
                 </div>
               </label>
@@ -993,18 +991,16 @@ export default function CheckoutClient() {
 
         <div className="space-y-3 border-t pt-5">
           <div className="border-t pt-3 text-sm text-gray-600 space-y-2">
+            <div className="flex justify-between">
+              <span>Subtotal (Base)</span>
+              <span>₹{(cartTotal / 1.18).toFixed(2)}</span>
+            </div>
 
-  <div className="flex justify-between">
-    <span>Subtotal (Base)</span>
-    <span>₹{(cartTotal / 1.18).toFixed(2)}</span>
-  </div>
-
-  <div className="flex justify-between">
-    <span>GST (18%)</span>
-    <span>₹{(cartTotal - cartTotal / 1.18).toFixed(2)}</span>
-  </div>
-
-</div>
+            <div className="flex justify-between">
+              <span>GST (18%)</span>
+              <span>₹{(cartTotal - cartTotal / 1.18).toFixed(2)}</span>
+            </div>
+          </div>
           {/* <div className="flex justify-between text-sm text-gray-600">
             <span>Subtotal</span>
 
