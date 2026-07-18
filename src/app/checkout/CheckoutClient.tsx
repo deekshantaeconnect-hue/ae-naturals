@@ -1007,7 +1007,7 @@ export default function CheckoutClient() {
             <span>₹{cartTotal.toFixed(2)}</span>
           </div> */}
 
-          <div className="flex justify-between text-sm text-gray-600">
+          {/* <div className="flex justify-between text-sm text-gray-600">
             <span>Delivery Charges</span>
 
             <span
@@ -1019,7 +1019,7 @@ export default function CheckoutClient() {
             >
               {shippingCost === 0 ? "FREE" : `₹${shippingCost.toFixed(2)}`}
             </span>
-          </div>
+          </div> */}
           {paymentMethod === "COD" && codExtraCharge > 0 && (
             <div className="flex justify-between text-sm text-orange-600">
               <span>COD Handling Charges</span>
