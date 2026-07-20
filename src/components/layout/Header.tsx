@@ -111,7 +111,7 @@ export function Header({ megaMenu }: HeaderProps) {
               <span>{BRAND.email}</span>
             </div>
           </div>
-          <div className="flex items-center gap-4 uppercase tracking-widest text-[10px]">
+          {/* <div className="flex items-center gap-4 uppercase tracking-widest text-[10px]">
             <Link
               href="/track"
               className="hover:text-green-200 transition-colors"
@@ -125,7 +125,7 @@ export function Header({ megaMenu }: HeaderProps) {
             >
               Support
             </Link>
-          </div>
+          </div> */}
         </div>
 
         {/* 2. Main Navigation Bar */}
