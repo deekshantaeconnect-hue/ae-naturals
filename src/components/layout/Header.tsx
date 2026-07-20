@@ -111,21 +111,21 @@ export function Header({ megaMenu }: HeaderProps) {
               <span>{BRAND.email}</span>
             </div>
           </div>
-          {/* <div className="flex items-center gap-4 uppercase tracking-widest text-[10px]">
-            <Link
+          <div className="flex items-center gap-4 uppercase tracking-widest text-[10px]">
+            {/* <Link
               href="/track"
               className="hover:text-green-200 transition-colors"
-            >
+            > */}
               Track Order
-            </Link>
+            {/* </Link> */}
             <span className="opacity-40">|</span>
-            <Link
+            {/* <Link
               href="/customer-care"
               className="hover:text-green-200 transition-colors"
-            >
+            > */}
               Support
-            </Link>
-          </div> */}
+            {/* </Link> */}
+          </div>
         </div>
 
         {/* 2. Main Navigation Bar */}
