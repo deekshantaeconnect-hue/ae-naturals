@@ -241,29 +241,7 @@ export default function CheckoutClient() {
       setIsBypass(Boolean(data?.bypass));
 
       // =====================================
-      // BYPASS MODE
-      // =====================================
-
-      if (data?.bypass) {
-        const fallbackId = String(
-          data?.courierPartnerId || "manual_shipping",
-        ).trim();
-
-        setCourierOptions([]);
-
-        setSelectedCourierId(fallbackId);
-
-        setShippingCost(Number(data?.shippingCost || 0));
-
-        setTopCourierName(data?.courierName || "Standard Delivery");
-
-        setTopCourierEtd(data?.estimatedDays || "3-5");
-
-        return;
-      }
-
-      // =====================================
-      // LIVE SHIPPING MODE
+      // PARSE ALL OPTIONS (BYPASS & LIVE)
       // =====================================
 
       const parsedOptions: CourierOption[] = (data?.options || [])
@@ -283,13 +261,23 @@ export default function CheckoutClient() {
         }))
         .filter((o: CourierOption) => !!o.courierPartnerId);
 
-      parsedOptions.sort((a, b) => a.rate - b.rate);
+      const deliveryOptions = parsedOptions.filter(
+        (o) => o.courierPartnerId !== "STORE_PICKUP",
+      );
+      const pickupOptions = parsedOptions.filter(
+        (o) => o.courierPartnerId === "STORE_PICKUP",
+      );
 
-      if (parsedOptions.length > 0) {
-        setCourierOptions(parsedOptions);
+      deliveryOptions.sort((a, b) => a.rate - b.rate);
+      const combinedOptions = [...deliveryOptions, ...pickupOptions];
+
+      if (combinedOptions.length > 0) {
+        setCourierOptions(combinedOptions);
 
         const recommended =
-          parsedOptions.find((o) => o.isRecommended) || parsedOptions[0];
+          deliveryOptions.find((o) => o.isRecommended) ||
+          deliveryOptions[0] ||
+          combinedOptions[0];
 
         setSelectedCourierId(recommended.courierPartnerId);
 
@@ -298,6 +286,24 @@ export default function CheckoutClient() {
         setTopCourierName(recommended.courierName);
 
         setTopCourierEtd(recommended.etd || "");
+
+        return;
+      }
+
+      if (data?.bypass) {
+        const fallbackId = String(
+          data?.courierPartnerId || "manual_shipping",
+        ).trim();
+
+        setCourierOptions([]);
+
+        setSelectedCourierId(fallbackId);
+
+        setShippingCost(Number(data?.shippingCost || 0));
+
+        setTopCourierName(data?.courierName || "Standard Delivery");
+
+        setTopCourierEtd(data?.estimatedDays || "3-5");
 
         return;
       }
