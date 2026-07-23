@@ -241,29 +241,7 @@ export default function CheckoutClient() {
       setIsBypass(Boolean(data?.bypass));
 
       // =====================================
-      // BYPASS MODE
-      // =====================================
-
-      if (data?.bypass) {
-        const fallbackId = String(
-          data?.courierPartnerId || "manual_shipping",
-        ).trim();
-
-        setCourierOptions([]);
-
-        setSelectedCourierId(fallbackId);
-
-        setShippingCost(Number(data?.shippingCost || 0));
-
-        setTopCourierName(data?.courierName || "Standard Delivery");
-
-        setTopCourierEtd(data?.estimatedDays || "3-5");
-
-        return;
-      }
-
-      // =====================================
-      // LIVE SHIPPING MODE
+      // PARSE ALL OPTIONS (BYPASS & LIVE)
       // =====================================
 
       const parsedOptions: CourierOption[] = (data?.options || [])
@@ -283,21 +261,52 @@ export default function CheckoutClient() {
         }))
         .filter((o: CourierOption) => !!o.courierPartnerId);
 
-      parsedOptions.sort((a, b) => a.rate - b.rate);
+      const deliveryOptions = parsedOptions.filter(
+        (o) => o.courierPartnerId !== "STORE_PICKUP",
+      );
+      const pickupOptions = parsedOptions.filter(
+        (o) => o.courierPartnerId === "STORE_PICKUP",
+      );
 
-      if (parsedOptions.length > 0) {
-        setCourierOptions(parsedOptions);
+      deliveryOptions.sort((a, b) => a.rate - b.rate);
+      const combinedOptions = [...deliveryOptions, ...pickupOptions];
 
-        const recommended =
-          parsedOptions.find((o) => o.isRecommended) || parsedOptions[0];
+      if (combinedOptions.length > 0) {
+        setCourierOptions(combinedOptions);
 
-        setSelectedCourierId(recommended.courierPartnerId);
+        // Preserve user's previous selection if it still exists
+        const previousSelection = combinedOptions.find(
+          (o) => o.courierPartnerId === selectedCourierId,
+        );
 
-        setShippingCost(recommended.rate);
+        const selected =
+          previousSelection ||
+          deliveryOptions.find((o) => o.isRecommended) ||
+          deliveryOptions[0] ||
+          combinedOptions[0];
 
-        setTopCourierName(recommended.courierName);
+        setSelectedCourierId(selected.courierPartnerId);
+        setShippingCost(selected.rate);
+        setTopCourierName(selected.courierName);
+        setTopCourierEtd(selected.etd || "");
 
-        setTopCourierEtd(recommended.etd || "");
+        return;
+      }
+
+      if (data?.bypass) {
+        const fallbackId = String(
+          data?.courierPartnerId || "manual_shipping",
+        ).trim();
+
+        setCourierOptions([]);
+
+        setSelectedCourierId(fallbackId);
+
+        setShippingCost(Number(data?.shippingCost || 0));
+
+        setTopCourierName(data?.courierName || "Standard Delivery");
+
+        setTopCourierEtd(data?.estimatedDays || "3-5");
 
         return;
       }
@@ -829,94 +838,85 @@ export default function CheckoutClient() {
           ))}
         </div>
 
-        {/*     
+        {/* FULFILLMENT / DELIVERY METHODS */}
         <div className="border-t pt-5 mb-5">
           <h3 className="font-semibold mb-3 flex items-center gap-2">
             <Truck size={18} className="text-[#217A6E]" />
-            Delivery Options
+            Fulfillment Method
           </h3>
 
           {isCalculatingShipping ? (
             <div className="flex items-center gap-2 text-sm text-[#217A6E] bg-[#217A6E]/5 p-3 rounded-xl">
               <Loader2 className="animate-spin w-4 h-4" />
-              Fetching delivery options...
+              Fetching available fulfillment options...
             </div>
-          ) : shippingError ? (
+          ) : shippingError && normalizedOptions.length === 0 ? (
             <div className="bg-red-50 border border-red-200 rounded-xl p-3">
               <p className="text-sm text-red-600">{shippingError}</p>
             </div>
-          ) : isBypass || normalizedOptions.length === 0 ? (
-            // =====================================
-            // SINGLE / FALLBACK SHIPPING UI
-            // =====================================
-            <div className="p-4 border border-[#217A6E] bg-[#217A6E]/5 rounded-2xl">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="font-medium text-sm">
-                    {topCourierName || "Standard Delivery"}
-                  </p>
-
-                  {showEstimation && topCourierEtd && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      Delivery in {topCourierEtd}
-                    </p>
-                  )}
-
-                  <p className="text-xs text-[#217A6E] mt-2 font-medium">
-                    {isBypass
-                      ? "Fixed shipping applied"
-                      : "Best delivery option selected"}
-                  </p>
-                </div>
-
-                <span className="font-bold">
-                  {shippingCost === 0 ? "FREE" : `₹${shippingCost}`}
-                </span>
-              </div>
-            </div>
           ) : (
-            // =====================================
-            // LIVE SHIPPING UI
-            // =====================================
-            <div className="space-y-2">
-              {normalizedOptions.map((option) => (
-                <label
-                  key={option.courierPartnerId}
-                  className={`flex justify-between items-center p-4 rounded-2xl border cursor-pointer transition-all ${
-                    selectedCourierId === option.courierPartnerId
-                      ? "border-[#217A6E] bg-[#217A6E]/5"
-                      : "border-gray-200"
-                  }`}
-                >
-                  <div className="flex gap-3">
-                    <input
-                      type="radio"
-                      checked={selectedCourierId === option.courierPartnerId}
-                      onChange={() => handleCourierSelect(option)}
-                      className="accent-[#217A6E]"
-                    />
+            <div className="space-y-3">
+              {normalizedOptions.length > 0 ? (
+                normalizedOptions.map((option) => (
+                  <label
+                    key={option.courierPartnerId}
+                    className={`flex justify-between items-center p-4 rounded-2xl border cursor-pointer transition-all ${
+                      selectedCourierId === option.courierPartnerId
+                        ? "border-[#217A6E] bg-[#217A6E]/5 ring-1 ring-[#217A6E]"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <div className="flex gap-3 items-center">
+                      <input
+                        type="radio"
+                        name="fulfillmentMethod"
+                        checked={selectedCourierId === option.courierPartnerId}
+                        onChange={() => handleCourierSelect(option)}
+                        className="accent-[#217A6E] w-4 h-4"
+                      />
 
-                    <div>
-                      <p className="font-medium text-sm">
-                        {option.courierName}
-                      </p>
-
-                      {showEstimation && option.etd && (
-                        <p className="text-xs text-gray-500">
-                          Delivery in {option.etd}
+                      <div>
+                        <p className="font-medium text-sm text-gray-900">
+                          {option.courierName}
                         </p>
-                      )}
-                    </div>
-                  </div>
 
+                        {option.etd && (
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {option.etd}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <span className="font-bold text-sm">
+                      {option.rate === 0 ? (
+                        <span className="text-green-600">FREE</span>
+                      ) : (
+                        `₹${option.rate}`
+                      )}
+                    </span>
+                  </label>
+                ))
+              ) : (
+                <div className="p-4 border border-[#217A6E] bg-[#217A6E]/5 rounded-2xl flex justify-between items-center">
+                  <div>
+                    <p className="font-medium text-sm">
+                      {topCourierName || "Standard Delivery"}
+                    </p>
+                    {topCourierEtd && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        Delivery in {topCourierEtd}
+                      </p>
+                    )}
+                  </div>
                   <span className="font-bold">
-                    {option.rate === 0 ? "FREE" : `₹${option.rate}`}
+                    {shippingCost === 0 ? "FREE" : `₹${shippingCost}`}
                   </span>
-                </label>
-              ))}
+                </div>
+              )}
             </div>
           )}
-        </div> */}
+        </div>
 
         {/* PAYMENT */}
 
@@ -941,12 +941,12 @@ export default function CheckoutClient() {
 
                 <div>
                   <p className="font-medium text-sm">Pay Online</p>
- <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-                      <p className="text-xs text-amber-700">
-                        📞 Our team will call to verify your order. Any applicable delivery charges will be confirmed before dispatch.
-                      </p>
-                    </div>
-                 
+                  <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                    <p className="text-xs text-amber-700">
+                      📞 Our team will call to verify your order. Any applicable
+                      delivery charges will be confirmed before dispatch.
+                    </p>
+                  </div>
                 </div>
               </div>
             </label>
@@ -977,7 +977,9 @@ export default function CheckoutClient() {
                     </p>
                     <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
                       <p className="text-xs text-amber-700">
-                        📞 Our team will call to verify your order. Any applicable delivery charges will be confirmed before dispatch.
+                        📞 Our team will call to verify your order. Any
+                        applicable delivery charges will be confirmed before
+                        dispatch.
                       </p>
                     </div>
                   </div>

@@ -32,6 +32,12 @@ interface OrderData {
   id: string;
   items: OrderItem[];
   totalAmount: number;
+  courierPartnerId?: string;
+  courierId?: string;
+  courierName?: string;
+  store?: {
+    name: string;
+  };
 }
 
 type PaymentState = "loading" | "pending" | "success" | "failed" | "error";
@@ -350,12 +356,34 @@ export default function OrderSuccessPage({
           </h1>
 
           <p className="text-gray-500 mt-3 text-sm md:text-base leading-relaxed">
-            We've received your order and will ship in 5-7 business days.
+            {order?.courierPartnerId === "STORE_PICKUP" ||
+            order?.courierId === "STORE_PICKUP" ||
+            order?.courierName?.toLowerCase() === "store pickup"
+              ? "We've received your order and it will be ready for store pickup soon."
+              : "We've received your order and will ship in 5-7 business days."}
             <br />
             Your order number is{" "}
             <span className="font-semibold text-gray-900">#{orderId}</span>
           </p>
         </div>
+
+        {(order?.courierPartnerId === "STORE_PICKUP" ||
+          order?.courierId === "STORE_PICKUP" ||
+          order?.courierName?.toLowerCase() === "store pickup") && (
+          <div className="mt-6 border border-emerald-200 rounded-2xl p-5 bg-emerald-50/20 text-left text-sm space-y-2">
+            <h3 className="font-bold text-emerald-950 flex items-center gap-1.5">
+              <svg className="w-4.5 h-4.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+              Store Pickup Location
+            </h3>
+            <p className="font-semibold text-emerald-900">
+              {order?.store?.name || "Main Store & Warehouse"}
+            </p>
+            <div className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-100 p-2.5 rounded-lg">
+              <span className="font-bold block mb-0.5">Instructions:</span>
+              Please present your Order ID <span className="font-mono font-bold text-emerald-950">#{orderId.slice(-6).toUpperCase()}</span> or the confirmation email at the store counter.
+            </div>
+          </div>
+        )}
 
         {/* =========================================================
             ORDER SUMMARY
