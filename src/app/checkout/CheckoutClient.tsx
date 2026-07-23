@@ -274,18 +274,21 @@ export default function CheckoutClient() {
       if (combinedOptions.length > 0) {
         setCourierOptions(combinedOptions);
 
-        const recommended =
+        // Preserve user's previous selection if it still exists
+        const previousSelection = combinedOptions.find(
+          (o) => o.courierPartnerId === selectedCourierId,
+        );
+
+        const selected =
+          previousSelection ||
           deliveryOptions.find((o) => o.isRecommended) ||
           deliveryOptions[0] ||
           combinedOptions[0];
 
-        setSelectedCourierId(recommended.courierPartnerId);
-
-        setShippingCost(recommended.rate);
-
-        setTopCourierName(recommended.courierName);
-
-        setTopCourierEtd(recommended.etd || "");
+        setSelectedCourierId(selected.courierPartnerId);
+        setShippingCost(selected.rate);
+        setTopCourierName(selected.courierName);
+        setTopCourierEtd(selected.etd || "");
 
         return;
       }
@@ -897,9 +900,13 @@ export default function CheckoutClient() {
               ) : (
                 <div className="p-4 border border-[#217A6E] bg-[#217A6E]/5 rounded-2xl flex justify-between items-center">
                   <div>
-                    <p className="font-medium text-sm">{topCourierName || "Standard Delivery"}</p>
+                    <p className="font-medium text-sm">
+                      {topCourierName || "Standard Delivery"}
+                    </p>
                     {topCourierEtd && (
-                      <p className="text-xs text-gray-500 mt-1">Delivery in {topCourierEtd}</p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Delivery in {topCourierEtd}
+                      </p>
                     )}
                   </div>
                   <span className="font-bold">
@@ -934,12 +941,12 @@ export default function CheckoutClient() {
 
                 <div>
                   <p className="font-medium text-sm">Pay Online</p>
- <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-                      <p className="text-xs text-amber-700">
-                        📞 Our team will call to verify your order. Any applicable delivery charges will be confirmed before dispatch.
-                      </p>
-                    </div>
-                 
+                  <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                    <p className="text-xs text-amber-700">
+                      📞 Our team will call to verify your order. Any applicable
+                      delivery charges will be confirmed before dispatch.
+                    </p>
+                  </div>
                 </div>
               </div>
             </label>
@@ -970,7 +977,9 @@ export default function CheckoutClient() {
                     </p>
                     <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
                       <p className="text-xs text-amber-700">
-                        📞 Our team will call to verify your order. Any applicable delivery charges will be confirmed before dispatch.
+                        📞 Our team will call to verify your order. Any
+                        applicable delivery charges will be confirmed before
+                        dispatch.
                       </p>
                     </div>
                   </div>
