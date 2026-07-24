@@ -13,8 +13,8 @@ declare global {
     callMethod?: (...args: any[]) => void;
     queue?: any[];
     push?: any[];
-    pixelId?: string; // Track which pixel ID is initialized
-    version?: string; // Track pixel version
+    pixelId?: string;
+    version?: string;
   }
 
   interface ClarityFunction {
@@ -22,16 +22,20 @@ declare global {
     q?: any[];
   }
 
+  // Use interface merging instead of redeclaring Window
   interface Window {
-    dataLayer: any[];
-    gtag: (...args: any[]) => void;
     fbq: FbqFunction;
     clarity: ClarityFunction;
+    gtag: (...args: any[]) => void;
     _fbq?: any;
     _fbqLoaded?: boolean;
-    fbqInstance?: string; // Track fbq instance ID
+    fbqInstance?: string;
   }
 }
+
+// Extend Window interface for dataLayer separately
+// This avoids conflicts with @next/third-parties types
+
 
 class AnalyticsService {
   private config: AnalyticsConfig | null = null;
@@ -40,64 +44,47 @@ class AnalyticsService {
   private isDevelopment = process.env.NODE_ENV === "development";
   private storeSlug: string | null = null;
   private loadedScripts: Set<string> = new Set();
-  private metaPixelInitialized = false; // Track if Meta Pixel is already initialized
+  private metaPixelInitialized = false;
 
   /**
    * Initialize the analytics service with store configuration
    */
-  async initialize(storeId: string): Promise<void> {
+  async initialize(storeId: string): Promise<AnalyticsConfig | null> {
     try {
       this.storeSlug = storeId;
 
       const response = await apiClient.get(`/storefront/analytics`, {});
       const result = response.data;
 
-
       if (result && result.data) {
         this.config = result.data;
         this.initialized = true;
 
-
-        // Inject scripts
-        await this.injectScripts();
+        // Only inject Clarity and Meta Pixel (GA4/GTM handled by @next/third-parties)
+        await this.injectNonGTMScripts();
 
         // Process queued events
         this.processQueue();
 
+        return this.config;
+      }
       
-      } 
+      return null;
     } catch (error) {
       if (this.isDevelopment) {
         console.warn("[Analytics] Failed to initialize:", error);
       }
+      return null;
     }
   }
 
   /**
-   * Inject analytics scripts dynamically
+   * Inject non-GTM analytics scripts (Clarity and Meta Pixel only)
    */
-  private async injectScripts(): Promise<void> {
+  private async injectNonGTMScripts(): Promise<void> {
     if (!this.config) return;
 
-  
-
     const promises: Promise<void>[] = [];
-
-    // Google Tag Manager
-    if (
-      this.config.enableGoogleTagManager &&
-      this.config.googleTagManagerContainerId
-    ) {
-      promises.push(this.injectGTM(this.config.googleTagManagerContainerId));
-    }
-
-    // Google Analytics 4
-    if (
-      this.config.enableGoogleAnalytics &&
-      this.config.googleAnalyticsMeasurementId
-    ) {
-      promises.push(this.injectGA4(this.config.googleAnalyticsMeasurementId));
-    }
 
     // Microsoft Clarity
     if (
@@ -107,252 +94,14 @@ class AnalyticsService {
       promises.push(this.injectClarity(this.config.microsoftClarityProjectId));
     }
 
-    await Promise.all(promises);
-
     // Meta Pixel - Load LAST to avoid conflicts
     if (this.config.enableMetaPixel && this.config.metaPixelId) {
       // Wait for other scripts to load first
       await new Promise((resolve) => setTimeout(resolve, 200));
-      await this.injectMetaPixel(this.config.metaPixelId);
-    }
-  }
-
-  /**
-   * Inject Google Tag Manager
-   */
-  private injectGTM(containerId: string): Promise<void> {
-    return new Promise((resolve) => {
-      if (!containerId || containerId === "GTM-") {
-        console.warn("[Analytics] Invalid GTM ID, skipping injection");
-        resolve();
-        return;
-      }
-
-      const scriptId = `gtm-${containerId}`;
-      if (this.loadedScripts.has(scriptId)) {
-        resolve();
-        return;
-      }
-
-      if (
-        document.querySelector(
-          `script[src*="googletagmanager.com/gtm.js?id=${containerId}"]`,
-        )
-      ) {
-        this.loadedScripts.add(scriptId);
-        resolve();
-        return;
-      }
-
-      window.dataLayer = window.dataLayer || [];
-
-      const script = document.createElement("script");
-      script.async = true;
-      script.src = `https://www.googletagmanager.com/gtm.js?id=${containerId}`;
-      script.onload = () => {
-        this.loadedScripts.add(scriptId);
-
-        resolve();
-      };
-      script.onerror = () => {
-        console.error("[Analytics] Failed to load GTM:", containerId);
-        resolve();
-      };
-      document.head.appendChild(script);
-    });
-  }
-
-  /**
-   * Inject Google Analytics 4
-   */
-  private injectGA4(measurementId: string): Promise<void> {
-    return new Promise((resolve) => {
-      if (!measurementId || measurementId === "G-") {
-        console.warn("[Analytics] Invalid GA4 ID, skipping injection");
-        resolve();
-        return;
-      }
-
-      const scriptId = `ga4-${measurementId}`;
-      if (this.loadedScripts.has(scriptId)) {
-        resolve();
-        return;
-      }
-
-      if (
-        document.querySelector(
-          `script[src*="googletagmanager.com/gtag/js?id=${measurementId}"]`,
-        )
-      ) {
-        this.loadedScripts.add(scriptId);
-        resolve();
-        return;
-      }
-
-      window.dataLayer = window.dataLayer || [];
-      window.gtag =
-        window.gtag ||
-        function (...args: any[]) {
-          window.dataLayer.push(args);
-        };
-      window.gtag("js", new Date());
-      window.gtag("config", measurementId);
-
-      const script = document.createElement("script");
-      script.async = true;
-      script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
-      script.onload = () => {
-        this.loadedScripts.add(scriptId);
-
-        resolve();
-      };
-      script.onerror = () => {
-        console.error("[Analytics] Failed to load GA4:", measurementId);
-        resolve();
-      };
-      document.head.appendChild(script);
-    });
-  }
-
-  /**
-   * Inject Meta Pixel - COMPLETE FIX for duplicate pixel ID
-   */
-  private injectMetaPixel(pixelId: string): Promise<void> {
-    return new Promise((resolve) => {
-      if (!pixelId) {
-        resolve();
-        return;
-      }
-
-      const scriptId = `meta-${pixelId}`;
-
-      // 1. Guard against React Strict Mode and existing instances
-      if (
-        this.metaPixelInitialized ||
-        this.loadedScripts.has(scriptId) ||
-        (typeof window !== "undefined" && (window as any).fbq) ||
-        document.getElementById("meta-pixel-script")
-      ) {
-        this.metaPixelInitialized = true;
-        this.loadedScripts.add(scriptId);
-        resolve();
-        return;
-      }
-
-      const win = window as any;
-
-      // 2. Safely initialize the fbq queue WITHOUT injecting a script tag yet
-      if (!win.fbq) {
-        // ✅ FIX: Use 'n' directly instead of 'this' to guarantee scope
-        const n = (win.fbq = function (...args: any[]) {
-          n.callMethod ? n.callMethod.apply(n, args) : n.queue.push(args);
-        }) as any;
-
-        if (!win._fbq) win._fbq = n;
-        n.push = n;
-        n.loaded = !0;
-        n.version = "2.0";
-        n.queue = [];
-      }
-
-      // Initialize the specific Pixel ID
-      win.fbq("init", pixelId);
-
-      // 3. Final Guard: Check the DOM for ANY existing fbevents.js scripts
-      // (This catches GTM or hardcoded tags)
-      if (document.querySelector('script[src*="fbevents.js"]')) {
-        console.warn(
-          "[Analytics] Meta script found in DOM from another source. Hooking into existing script.",
-        );
-        this.metaPixelInitialized = true;
-        this.loadedScripts.add(scriptId);
-        resolve();
-        return;
-      }
-
-      // 4. Inject the script strictly ONCE
-      const script = document.createElement("script");
-      script.id = "meta-pixel-script";
-      script.async = true;
-      script.src = "https://connect.facebook.net/en_US/fbevents.js";
-
-      script.onload = () => {
-        this.metaPixelInitialized = true;
-        this.loadedScripts.add(scriptId);
-        resolve();
-      };
-
-      script.onerror = () => {
-        console.error("[Analytics] Failed to load Meta Pixel script");
-        this.metaPixelInitialized = true;
-        this.loadedScripts.add(scriptId);
-        resolve();
-      };
-
-      document.head.appendChild(script);
-    });
-  }
-
-  /**
-   * Initialize fbq function safely
-   */
-  private initializeFbq(pixelId: string): void {
-    // @ts-ignore - Store pixel ID
-    window.fbqInstance = pixelId;
-
-    // Check if fbq already exists as a function
-    if (typeof window.fbq === "function") {
-      // Check if it's already initialized with this ID
-      // @ts-ignore
-      if (window.fbq.pixelId === pixelId) {
-        return;
-      }
-
-      // Try to re-initialize
-      try {
-        window.fbq("init", pixelId);
-        // @ts-ignore
-        window.fbq.pixelId = pixelId;
-        return;
-      } catch (e) {
-        // Fall through to re-create
-        console.warn(
-          "[Analytics] Existing fbq cannot be re-initialized, creating new instance",
-        );
-      }
+      promises.push(this.injectMetaPixel(this.config.metaPixelId));
     }
 
-    // Create fbq function with queue support
-    window.fbq = function (...args: any[]) {
-      if (window.fbq && typeof window.fbq.callMethod === "function") {
-        window.fbq.callMethod.apply(window.fbq, args);
-      } else {
-        (window.fbq.queue || (window.fbq.queue = [])).push(args);
-      }
-    } as FbqFunction;
-
-    // Set up the queue
-    window.fbq.queue = window.fbq.queue || [];
-
-    // Store the pixel ID for reference
-    // @ts-ignore
-    window.fbq.pixelId = pixelId;
-
-    // Initialize with the pixel ID
-    try {
-      window.fbq("init", pixelId);
-    } catch (e) {
-      console.error("[Analytics] Failed to initialize fbq:", e);
-    }
-
-    // Set up callMethod if needed
-    if (!window.fbq.callMethod) {
-      window.fbq.callMethod = function (...args: any[]) {
-        // @ts-ignore - Call the function
-        window.fbq.apply(window, args);
-      };
-    }
-
+    await Promise.all(promises);
   }
 
   /**
@@ -393,13 +142,88 @@ class AnalyticsService {
       script.src = `https://www.clarity.ms/tag/${projectId}`;
       script.onload = () => {
         this.loadedScripts.add(scriptId);
-      
         resolve();
       };
       script.onerror = () => {
         console.error("[Analytics] Failed to load Clarity:", projectId);
         resolve();
       };
+      document.head.appendChild(script);
+    });
+  }
+
+  /**
+   * Inject Meta Pixel - COMPLETE FIX for duplicate pixel ID
+   */
+  private injectMetaPixel(pixelId: string): Promise<void> {
+    return new Promise((resolve) => {
+      if (!pixelId) {
+        resolve();
+        return;
+      }
+
+      const scriptId = `meta-${pixelId}`;
+
+      // 1. Guard against React Strict Mode and existing instances
+      if (
+        this.metaPixelInitialized ||
+        this.loadedScripts.has(scriptId) ||
+        (typeof window !== "undefined" && (window as any).fbq) ||
+        document.getElementById("meta-pixel-script")
+      ) {
+        this.metaPixelInitialized = true;
+        this.loadedScripts.add(scriptId);
+        resolve();
+        return;
+      }
+
+      const win = window as any;
+      // 2. Safely initialize the fbq queue WITHOUT injecting a script tag yet
+      if (!win.fbq) {
+        const n = (win.fbq = function (...args: any[]) {
+          n.callMethod ? n.callMethod.apply(n, args) : n.queue.push(args);
+        }) as any;
+
+        if (!win._fbq) win._fbq = n;
+        n.push = n;
+        n.loaded = !0;
+        n.version = "2.0";
+        n.queue = [];
+      }
+
+      // Initialize the specific Pixel ID
+      win.fbq("init", pixelId);
+
+      // 3. Final Guard: Check the DOM for ANY existing fbevents.js scripts
+      if (document.querySelector('script[src*="fbevents.js"]')) {
+        console.warn(
+          "[Analytics] Meta script found in DOM from another source. Hooking into existing script.",
+        );
+        this.metaPixelInitialized = true;
+        this.loadedScripts.add(scriptId);
+        resolve();
+        return;
+      }
+
+      // 4. Inject the script strictly ONCE
+      const script = document.createElement("script");
+      script.id = "meta-pixel-script";
+      script.async = true;
+      script.src = "https://connect.facebook.net/en_US/fbevents.js";
+
+      script.onload = () => {
+        this.metaPixelInitialized = true;
+        this.loadedScripts.add(scriptId);
+        resolve();
+      };
+
+      script.onerror = () => {
+        console.error("[Analytics] Failed to load Meta Pixel script");
+        this.metaPixelInitialized = true;
+        this.loadedScripts.add(scriptId);
+        resolve();
+      };
+
       document.head.appendChild(script);
     });
   }
@@ -431,8 +255,7 @@ class AnalyticsService {
 
     if (!this.config) return;
 
-   
-
+    // GA4 - uses window.gtag (provided by @next/third-parties)
     if (
       this.config.enableGoogleAnalytics &&
       this.config.googleAnalyticsMeasurementId
@@ -440,6 +263,7 @@ class AnalyticsService {
       this.trackGA4(name, params, items);
     }
 
+    // GTM - uses window.dataLayer (provided by @next/third-parties)
     if (
       this.config.enableGoogleTagManager &&
       this.config.googleTagManagerContainerId
@@ -447,6 +271,7 @@ class AnalyticsService {
       this.trackGTM(name, params, items);
     }
 
+    // Meta Pixel
     if (this.config.enableMetaPixel && this.config.metaPixelId) {
       this.trackMetaPixel(name, params, items);
     }
@@ -525,29 +350,16 @@ class AnalyticsService {
   }
 
   /**
-   * Track with Meta Pixel - FIXED to prevent duplicate errors
+   * Track with Meta Pixel
    */
   private trackMetaPixel(
     name: string,
     params?: Record<string, any>,
     items?: AnalyticsItem[],
   ): void {
-    // ✅ FIX: Check if fbq exists and is initialized
     if (!window.fbq || typeof window.fbq !== "function") {
       if (this.isDevelopment) {
         console.warn("[Analytics] fbq not available, event not tracked:", name);
-      }
-      return;
-    }
-
-    // ✅ FIX: Check if pixel is initialized with the correct ID
-    // @ts-ignore
-    if (!window.fbq.pixelId) {
-      if (this.isDevelopment) {
-        console.warn(
-          "[Analytics] fbq pixel ID not set, event not tracked:",
-          name,
-        );
       }
       return;
     }
@@ -779,8 +591,6 @@ class AnalyticsService {
         ...event,
         storeSlug: this.storeSlug,
       });
-
-  
     } catch (error) {
       console.error("[Analytics] Failed to track server-side purchase:", error);
     }

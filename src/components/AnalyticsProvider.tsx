@@ -20,6 +20,7 @@ export function AnalyticsProvider({ storeId, children }: AnalyticsProviderProps)
   useEffect(() => {
     if (!initializedRef.current && storeId) {
       initializedRef.current = true;
+      // analytics.initialize now returns the config and only initializes Clarity/Meta
       analytics.initialize(storeId);
     }
   }, [storeId]);
