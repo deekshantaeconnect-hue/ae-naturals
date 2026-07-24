@@ -1,8 +1,8 @@
-//src\components\ui\ProductCard.tsx
+// src/components/ui/ProductCard.tsx
 
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Star } from "lucide-react";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import {
   normalizeMediaCollection,
   resolveFirstProductImage,
-} from "@/utils/media-normalization"; // 🔥 IMPORT RESOLVER HELPER
+} from "@/utils/media-normalization";
 import { removeGST } from "@/utils/gst";
 
 interface ProductCardProps {
@@ -31,7 +31,20 @@ interface ProductCardProps {
 
 export default function ProductCard({ product }: ProductCardProps) {
   const [isHovered, setIsHovered] = useState(false);
+ const [isTouching, setIsTouching] = useState(false);
+ const [preventNavigation, setPreventNavigation] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+ const touchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+ const mediaContainerRef = useRef<HTMLAnchorElement>(null);
+
+ // Clean up timeouts on unmount
+ useEffect(() => {
+   return () => {
+     if (touchTimeoutRef.current) {
+       clearTimeout(touchTimeoutRef.current);
+     }
+   };
+ }, []);
 
   // 1. Derive base pricing entirely from variants
   const variants = product.variants || [];
@@ -78,9 +91,6 @@ export default function ProductCard({ product }: ProductCardProps) {
   // Default to the first variant if available for the AddToCart payload
   const [selectedVariant] = useState(variants[0] || null);
 
-  // 🔥 3. Media Handling & Hover Extraction
-  // const staticImageUrl = resolveFirstProductImage(product.images) || "/placeholder-product.png";
-
   // Safely parse out raw media strings to extract dynamic paths
   let rawMediaArray: string[] = [];
   try {
@@ -108,6 +118,119 @@ export default function ProductCard({ product }: ProductCardProps) {
   const hoverGif = normalizedMedia.find((m) => m.type === "gif");
 
   const hasDynamicHoverMedia = !!(hoverVideo || hoverGif);
+
+ // Play video helper
+ const playVideo = () => {
+   if (videoRef.current && hoverVideo) {
+     videoRef.current.currentTime = 0;
+     videoRef.current.play().catch(() => {});
+   }
+ };
+
+ // Pause and reset video helper
+ const pauseAndResetVideo = () => {
+   if (videoRef.current) {
+     videoRef.current.pause();
+     videoRef.current.currentTime = 0;
+   }
+ };
+
+ // Handle pointer enter (works for both mouse and touch)
+ const handlePointerEnter = () => {
+   if (!isTouching) {
+     setIsHovered(true);
+     requestAnimationFrame(() => {
+       playVideo();
+     });
+   }
+ };
+
+ // Handle pointer leave (works for both mouse and touch)
+ const handlePointerLeave = () => {
+   if (!isTouching) {
+     setIsHovered(false);
+     pauseAndResetVideo();
+   }
+ };
+
+ // Touch-specific handlers
+ const handleTouchStart = (e: React.TouchEvent) => {
+   // Only handle if we have video media
+   if (!hasDynamicHoverMedia || !hoverVideo) return;
+   
+   // Prevent immediate navigation
+   e.preventDefault();
+   
+   // Set touching state
+   setIsTouching(true);
+   
+   // Clear any existing timeout
+   if (touchTimeoutRef.current) {
+     clearTimeout(touchTimeoutRef.current);
+   }
+   
+   // Use a small delay to differentiate between tap and hold
+   touchTimeoutRef.current = setTimeout(() => {
+     if (isTouching) {
+       setPreventNavigation(true);
+       setIsHovered(true);
+       playVideo();
+     }
+   }, 200);
+ };
+
+ const handleTouchMove = (e: React.TouchEvent) => {
+   // If user scrolls while touching, cancel the preview
+   if (isTouching) {
+     e.preventDefault();
+     cancelTouchPreview();
+   }
+ };
+
+ const handleTouchEnd = (e: React.TouchEvent) => {
+   // Clear the timeout
+   if (touchTimeoutRef.current) {
+     clearTimeout(touchTimeoutRef.current);
+     touchTimeoutRef.current = null;
+   }
+   
+   // If we were previewing, cancel it
+   if (isTouching) {
+     cancelTouchPreview();
+   }
+   
+   // Reset states
+   setIsTouching(false);
+   setPreventNavigation(false);
+ };
+
+ const handleTouchCancel = () => {
+   // Handle touch cancel (e.g., system interruption)
+   if (touchTimeoutRef.current) {
+     clearTimeout(touchTimeoutRef.current);
+     touchTimeoutRef.current = null;
+   }
+   
+   if (isTouching) {
+     cancelTouchPreview();
+   }
+   
+   setIsTouching(false);
+   setPreventNavigation(false);
+ };
+
+ const cancelTouchPreview = () => {
+   setIsHovered(false);
+   pauseAndResetVideo();
+ };
+
+ // Handle click on the Link - only prevent if preview was active
+ const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+   if (preventNavigation) {
+     e.preventDefault();
+   }
+ };
+
   return (
     <article
       className={cn(
@@ -120,25 +243,16 @@ export default function ProductCard({ product }: ProductCardProps) {
       {/* IMAGE / VIDEO HOVER SECTION */}
       <Link
         href={`/product/${product.slug}`}
+       onClick={handleLinkClick}
         className="relative block aspect-square bg-neutral-100 overflow-hidden"
         aria-label={product.name}
-        onMouseEnter={() => {
-          setIsHovered(true);
-
-          requestAnimationFrame(() => {
-            if (videoRef.current) {
-              videoRef.current.currentTime = 0;
-              videoRef.current.play().catch(() => {});
-            }
-          });
-        }}
-        onMouseLeave={() => {
-          setIsHovered(false);
-          if (videoRef.current) {
-            videoRef.current.pause();
-            videoRef.current.currentTime = 0; // Rewind video back to frame one
-          }
-        }}
+       onPointerEnter={handlePointerEnter}
+       onPointerLeave={handlePointerLeave}
+       onTouchStart={handleTouchStart}
+       onTouchMove={handleTouchMove}
+       onTouchEnd={handleTouchEnd}
+       onTouchCancel={handleTouchCancel}
+       ref={mediaContainerRef}
       >
         {/* 🔥 DYNAMIC HOVER CONDITIONAL RENDER */}
         {isHovered && hasDynamicHoverMedia ? (
