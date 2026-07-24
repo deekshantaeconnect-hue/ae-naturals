@@ -39,17 +39,12 @@ class AnalyticsService {
       this.storeSlug = storeId;
 
       // Fetch configuration using apiClient
-      // The backend will resolve the store ID from the x-store-slug header
-      // or from the x-store-id header if provided
-      const response = await apiClient.get('/store/settings/analytics/public', {
-        headers: {
-          'x-store-id': storeId, // This can be a slug or ID
-        },
-      });
-
+      const response = await apiClient.get(`/storefront/analytics`, {});
       const result = response.data;
 
-      if (result.success && result.data) {
+
+      // ✅ FIX: Check if result.data exists (not result.success)
+      if (result && result.data) {
         this.config = result.data;
         this.initialized = true;
 
@@ -59,13 +54,7 @@ class AnalyticsService {
         // Process queued events
         this.processQueue();
 
-        // Log initialization
-      
-      } else {
-        // No analytics configuration found - graceful degradation
-        if (this.isDevelopment) {
-          console.log('[Analytics] No analytics configuration found for store:', storeId);
-        }
+       
       }
     } catch (error) {
       // Graceful degradation - analytics will be disabled
@@ -80,6 +69,8 @@ class AnalyticsService {
    */
   private async injectScripts(): Promise<void> {
     if (!this.config) return;
+
+    
 
     const promises: Promise<void>[] = [];
 
@@ -105,9 +96,7 @@ class AnalyticsService {
 
     await Promise.all(promises);
 
-    if (this.isDevelopment || this.config.enableDebugMode) {
-      console.log('[Analytics] Scripts injected successfully');
-    }
+   
   }
 
   /**
@@ -115,6 +104,13 @@ class AnalyticsService {
    */
   private injectGTM(containerId: string): Promise<void> {
     return new Promise((resolve) => {
+      // Skip if ID is invalid (e.g., 'GTM-')
+      if (!containerId || containerId === 'GTM-') {
+        console.warn('[Analytics] Invalid GTM ID, skipping injection');
+        resolve();
+        return;
+      }
+
       // Check if already injected
       if (document.querySelector(`script[src*="googletagmanager.com/gtm.js?id=${containerId}"]`)) {
         resolve();
@@ -129,9 +125,7 @@ class AnalyticsService {
       script.async = true;
       script.src = `https://www.googletagmanager.com/gtm.js?id=${containerId}`;
       script.onload = () => {
-        if (this.isDevelopment || this.config?.enableDebugMode) {
-          console.log('[Analytics] GTM loaded:', containerId);
-        }
+     
         resolve();
       };
       script.onerror = () => {
@@ -147,6 +141,13 @@ class AnalyticsService {
    */
   private injectGA4(measurementId: string): Promise<void> {
     return new Promise((resolve) => {
+      // Skip if ID is invalid (e.g., 'G-')
+      if (!measurementId || measurementId === 'G-') {
+        console.warn('[Analytics] Invalid GA4 ID, skipping injection');
+        resolve();
+        return;
+      }
+
       // Check if already injected
       if (document.querySelector(`script[src*="googletagmanager.com/gtag/js?id=${measurementId}"]`)) {
         resolve();
@@ -166,9 +167,7 @@ class AnalyticsService {
       script.async = true;
       script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
       script.onload = () => {
-        if (this.isDevelopment || this.config?.enableDebugMode) {
-          console.log('[Analytics] GA4 loaded:', measurementId);
-        }
+       
         resolve();
       };
       script.onerror = () => {
@@ -184,6 +183,13 @@ class AnalyticsService {
    */
   private injectMetaPixel(pixelId: string): Promise<void> {
     return new Promise((resolve) => {
+      // Skip if ID is invalid (empty)
+      if (!pixelId) {
+        console.warn('[Analytics] Invalid Meta Pixel ID, skipping injection');
+        resolve();
+        return;
+      }
+
       // Check if already injected
       if (document.querySelector(`script[src*="connect.facebook.net/en_US/fbevents.js"]`)) {
         resolve();
@@ -206,9 +212,7 @@ class AnalyticsService {
       script.async = true;
       script.src = 'https://connect.facebook.net/en_US/fbevents.js';
       script.onload = () => {
-        if (this.isDevelopment || this.config?.enableDebugMode) {
-          console.log('[Analytics] Meta Pixel loaded:', pixelId);
-        }
+        
         resolve();
       };
       script.onerror = () => {
@@ -224,6 +228,13 @@ class AnalyticsService {
    */
   private injectClarity(projectId: string): Promise<void> {
     return new Promise((resolve) => {
+      // Skip if ID is invalid (empty)
+      if (!projectId) {
+        console.warn('[Analytics] Invalid Clarity ID, skipping injection');
+        resolve();
+        return;
+      }
+
       // Check if already injected
       if (document.querySelector(`script[src*="clarity.microsoft.com/tag/${projectId}"]`)) {
         resolve();
@@ -240,9 +251,7 @@ class AnalyticsService {
       script.async = true;
       script.src = `https://www.clarity.ms/tag/${projectId}`;
       script.onload = () => {
-        if (this.isDevelopment || this.config?.enableDebugMode) {
-          console.log('[Analytics] Clarity loaded:', projectId);
-        }
+   
         resolve();
       };
       script.onerror = () => {
@@ -277,11 +286,7 @@ class AnalyticsService {
 
     if (!this.config) return;
 
-    // Log in development or debug mode
-    if (this.isDevelopment || this.config.enableDebugMode) {
-      console.log('[Analytics] Event:', name, { params, items });
-    }
-
+ 
     // Track with each enabled provider
     if (this.config.enableGoogleAnalytics && this.config.googleAnalyticsMeasurementId) {
       this.trackGA4(name, params, items);
@@ -422,6 +427,20 @@ class AnalyticsService {
   // ==========================================
   // PUBLIC API METHODS
   // ==========================================
+
+  /**
+   * Check if analytics is initialized
+   */
+  isInitialized(): boolean {
+    return this.initialized;
+  }
+
+  /**
+   * Get current configuration
+   */
+  getConfig(): AnalyticsConfig | null {
+    return this.config;
+  }
 
   /**
    * Track a page view
@@ -613,20 +632,6 @@ class AnalyticsService {
   }
 
   /**
-   * Check if analytics is initialized
-   */
-  isInitialized(): boolean {
-    return this.initialized;
-  }
-
-  /**
-   * Get current configuration
-   */
-  getConfig(): AnalyticsConfig | null {
-    return this.config;
-  }
-
-  /**
    * Track a server-side purchase (for Meta Conversions API / GA4 Measurement Protocol)
    */
   async trackServerPurchase(event: PurchaseEvent): Promise<void> {
@@ -636,9 +641,7 @@ class AnalyticsService {
         storeSlug: this.storeSlug,
       });
       
-      if (this.isDevelopment || this.config?.enableDebugMode) {
-        console.log('[Analytics] Server-side purchase tracked:', event.params.transaction_id);
-      }
+     
     } catch (error) {
       console.error('[Analytics] Failed to track server-side purchase:', error);
     }
