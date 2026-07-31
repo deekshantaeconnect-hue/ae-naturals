@@ -1,3 +1,4 @@
+// src/store/useCartStore.ts
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { CartService } from "@/services/cart.service";
@@ -13,7 +14,10 @@ export interface CartItem {
   image: string;
   quantity: number;
   storeId?: string;
-   isCodEnabled?: boolean;
+  isCodEnabled?: boolean;
+  // 🔥 ADDED GST FIELDS
+  gstPercentage?: number;
+  isGstInclusive?: boolean;
 }
 
 interface CartState {
@@ -58,7 +62,6 @@ export const useCartStore = create<CartState>()(
               return;
             }
           } catch (err: any) {
-            // 🔥 Proper Error Extraction
             const msg = err.response?.data?.message || "Failed to sync cart.";
             console.error("Cart Sync failed:", msg);
             return; 
@@ -84,6 +87,9 @@ export const useCartStore = create<CartState>()(
               quantity: item.quantity,
               storeId: item.tenantId, 
               isCodEnabled: item.product.isCodEnabled, 
+              // 🔥 MAP THE GST DATA FROM THE BACKEND
+              gstPercentage: Number(item.product?.gstPercentage) || 0,
+              isGstInclusive: item.product?.isGstInclusive ?? true,
             }));
             set({ items: normalized });
           } else if (res && Array.isArray(res.items) && res.items.length === 0) {
@@ -108,21 +114,18 @@ export const useCartStore = create<CartState>()(
             });
             await get().fetchCart();
           } catch (err: any) {
-            // 🔥 EXTRACT THE "Insufficient stock" MESSAGE HERE
             const errorMessage = err.response?.data?.message || "Failed to add item.";
-            toast.error(`❌ ${errorMessage}`); // Replace with a toast library if you have one
+            toast.error(`❌ ${errorMessage}`); 
             console.error("Failed to add item to remote cart", errorMessage);
           }
         } else {
-          // Guest: Manage state locally (Stock is checked on backend later during sync/checkout)
+          // Guest: Manage state locally
           const currentItems = get().items;
-
           
           const existing = currentItems.find(
             (i: CartItem) => i.productId === newItem.productId && i.variantId === newItem.variantId
           );
 
-// 🔥 FIX: Force price to be a valid number to prevent payload poisoning
           const safeItem = { ...newItem, price: newItem.price || 0 };
 
           if (existing) {
@@ -164,7 +167,6 @@ export const useCartStore = create<CartState>()(
             await CartService.updateQuantity({ productId, variantId, quantity });
             await get().fetchCart();
           } catch (err: any) {
-            // 🔥 EXTRACT STOCK ERROR DURING QUANTITY UPDATE
             const errorMessage = err.response?.data?.message || "Update failed.";
             toast.error(`❌ ${errorMessage}`);
             console.error("Update failed", errorMessage);

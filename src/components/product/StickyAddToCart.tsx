@@ -1,10 +1,7 @@
-// src\components\product\StickyAddToCart.tsx
-
-
-
+// src/components/product/StickyAddToCart.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { AddToCartButton } from "./AddToCartButton";
 import { cn } from "@/lib/utils";
 
@@ -24,30 +21,48 @@ export default function StickyAddToCart({
   const cheapestVariant =
     variants.length > 0
       ? variants.reduce((prev: any, curr: any) =>
-          prev.price < curr.price ? prev : curr
+          prev.price < curr.price ? prev : curr,
         )
       : null;
 
+  const rawPrice = selectedVariant?.price || cheapestVariant?.price || 0;
+  const rawOldPrice =
+    selectedVariant?.oldPrice || cheapestVariant?.oldPrice || null;
+
+  // 🔥 DYNAMIC GST CALCULATION HELPERS
+  const gstPercentage = Number(product?.gstPercentage) || 0;
+  const isGstInclusive = product?.isGstInclusive ?? true;
+
   const currentPrice =
-    selectedVariant?.price || cheapestVariant?.price || 0;
+    selectedVariant?.basePrice !== undefined
+      ? selectedVariant.basePrice
+      : Math.round(
+          isGstInclusive
+            ? rawPrice - rawPrice * (gstPercentage / 100)
+            : rawPrice,
+        );
 
   const oldPrice =
-    selectedVariant?.oldPrice || cheapestVariant?.oldPrice;
+    selectedVariant?.oldBasePrice !== undefined
+      ? selectedVariant.oldBasePrice
+      : rawOldPrice
+        ? Math.round(
+            isGstInclusive
+              ? rawOldPrice - rawOldPrice * (gstPercentage / 100)
+              : rawOldPrice,
+          )
+        : null;
 
   useEffect(() => {
     const handleScroll = () => {
-      const addToCartSection = document.getElementById(
-        "main-add-to-cart"
-      );
+      const addToCartSection = document.getElementById("main-add-to-cart");
 
       if (!addToCartSection) return;
 
       const rect = addToCartSection.getBoundingClientRect();
 
       // visible inside viewport
-      const isVisible =
-        rect.top < window.innerHeight &&
-        rect.bottom > 0;
+      const isVisible = rect.top < window.innerHeight && rect.bottom > 0;
 
       // mobile always sticky
       if (window.innerWidth < 768) {
@@ -75,12 +90,11 @@ export default function StickyAddToCart({
         "fixed bottom-0 left-0 right-0 z-50 transition-all duration-300",
         showSticky
           ? "translate-y-0 opacity-100"
-          : "translate-y-full opacity-0 pointer-events-none"
+          : "translate-y-full opacity-0 pointer-events-none",
       )}
     >
       <div className="border-t right bg-white shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur px-4 py-3">
         <div className="max-w-7xl mx-auto flex items-center gap-4">
-          
           {/* PRICE */}
           <div className="flex flex-col min-w-fit">
             <span className="text-lg md:text-xl font-bold text-gray-900 leading-none">
@@ -89,8 +103,7 @@ export default function StickyAddToCart({
 
             {oldPrice && oldPrice > currentPrice && (
               <span className="text-xs text-green-600 font-medium mt-1">
-                Save ₹
-                {(oldPrice - currentPrice).toLocaleString("en-IN")}
+                Save ₹{(oldPrice - currentPrice).toLocaleString("en-IN")}
               </span>
             )}
           </div>
@@ -101,11 +114,14 @@ export default function StickyAddToCart({
               product={{
                 id: product.id,
                 name: product.name,
-                price: currentPrice,
+                price: rawPrice, // Pass raw price to cart!
                 images: product.images,
                 variants: variants,
                 stock: selectedVariant?.stock || 0,
                 isCodEnabled: product.isCodEnabled,
+                // 🔥 YOU MUST PASS THESE TWO IN:
+                gstPercentage: product.gstPercentage,
+                isGstInclusive: product.isGstInclusive,
               }}
               variantId={selectedVariant?.id}
               stock={selectedVariant?.stock || 0}

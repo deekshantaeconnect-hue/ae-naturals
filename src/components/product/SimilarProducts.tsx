@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { ProductApi } from "@/services/product.service";
 import { resolveFirstProductImage } from "@/utils/media-normalization";
-import { removeGST } from "@/utils/gst";
 
 interface SimilarProductsProps {
   category: any; // Can be a string or the populated {id, name, slug} object
@@ -43,14 +42,32 @@ export default async function SimilarProducts({
 
         {/* Horizontal scroll container like Amazon */}
         <div className="flex overflow-x-auto gap-4 pb-4 no-scrollbar snap-x">
-          {similarProducts.map((item) => {
-            // Calculate dynamic discount for each similar product
-            const hasDiscount = item.oldPrice && item.oldPrice > item.price;
+          {similarProducts.map((item: any) => {
+            // 🔥 DYNAMIC GST CALCULATIONS FOR SIMILAR PRODUCTS
+            const gstPercentage = Number(item.gstPercentage) || 0;
+            const isGstInclusive = item.isGstInclusive ?? true;
+            const rawPrice = Number(item.price) || 0;
+            const rawOldPrice = Number(item.oldPrice) || 0;
+
+            // Calculate Base Price
+            const basePrice = isGstInclusive
+              ? rawPrice - (rawPrice * (gstPercentage / 100))
+              : rawPrice;
+
+            const oldBasePrice = rawOldPrice
+              ? isGstInclusive
+                ? rawOldPrice - (rawOldPrice * (gstPercentage / 100))
+                : rawOldPrice
+              : null;
+
+            // Calculate dynamic discount based on base prices
+            const hasDiscount = oldBasePrice && oldBasePrice > basePrice;
             const itemDiscount = hasDiscount
               ? Math.round(
-                  ((item.oldPrice! - item.price) / item.oldPrice!) * 100,
+                  ((oldBasePrice - basePrice) / oldBasePrice) * 100,
                 )
               : 0;
+
             // Use the first image array item OR the single image string based on your schema
             const displayImage =
               resolveFirstProductImage(item?.images) ||
@@ -58,7 +75,7 @@ export default async function SimilarProducts({
 
             return (
               <Link
-                href={`/product/${item.slug}`} // Or item.slug if your similar schema has it
+                href={`/product/${item.slug}`}
                 key={item.id}
                 className="min-w-[160px] md:min-w-[200px] max-w-[200px] flex flex-col space-y-2 group snap-start"
               >
@@ -81,20 +98,19 @@ export default async function SimilarProducts({
 
                   <div className="mt-auto pt-2 flex flex-col">
                     <div className="flex items-center space-x-1">
-                      <span className="text-xs text-[#FFA41C]">★★★★☆</span>{" "}
-                      {/* Note: SimilarProductSchema didn't have rating, if you add it, use dynamic stars here too */}
+                      <span className="text-xs text-[#FFA41C]">★★★★☆</span>
                     </div>
 
                     <div className="flex items-baseline space-x-2 mt-1">
                       <span className="text-lg font-bold text-gray-900">
-                        ₹{removeGST(item.price)}
+                        ₹{Math.round(basePrice).toLocaleString("en-IN")}
                       </span>
                     </div>
 
-                    {hasDiscount && (
+                    {hasDiscount && oldBasePrice && (
                       <div className="flex items-center space-x-2 text-xs">
                         <span className="text-gray-500 line-through">
-                          ₹{item.oldPrice?.toLocaleString("en-IN")}
+                          ₹{Math.round(oldBasePrice).toLocaleString("en-IN")}
                         </span>
                         <span className="text-red-600 font-medium">
                           ({itemDiscount}% off)

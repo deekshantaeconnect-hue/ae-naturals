@@ -1,4 +1,4 @@
-// src/components/product/VariantSelectionModal.tsx (FIXED)
+// src/components/product/VariantSelectionModal.tsx
 "use client";
 
 import React, { useState, useCallback, useMemo, useEffect } from "react";
@@ -7,14 +7,13 @@ import { Star, AlertCircle } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { VariantList } from "./VariantList";
 import { QuantitySelector } from "./QuantitySelector";
-import { ModalProduct, Product, ProductVariant } from "@/types/product";
+import { ModalProduct, ProductVariant } from "@/types/product";
 import { useToast } from "@/hooks/useToast";
 import { cn } from "@/lib/utils";
 import {
   normalizeMediaCollection,
   resolveFirstProductImage,
 } from "@/utils/media-normalization";
-import { removeGST } from "@/utils/gst";
 
 interface VariantSelectionModalProps {
   isOpen: boolean;
@@ -84,13 +83,29 @@ export const VariantSelectionModal: React.FC<VariantSelectionModalProps> = ({
     }).format(price);
   }, [price]);
 
+  
   const formattedTotal = useMemo(() => {
+    let baseTotal = 0;
+
+    // Prioritize backend calculated basePrice if it exists
+    if ((selectedVariant as any)?.basePrice !== undefined) {
+      baseTotal = (selectedVariant as any).basePrice * quantity;
+    } else {
+      // Fallback calculation using dynamic product fields (Flat % deduction)
+      const gstPercentage = Number((product as any)?.gstPercentage) || 0;
+      const isGstInclusive = (product as any)?.isGstInclusive ?? true;
+
+      baseTotal = isGstInclusive
+        ? totalPrice - (totalPrice * (gstPercentage / 100))
+        : totalPrice;
+    }
+
     return new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency: "INR",
       maximumFractionDigits: 0,
-    }).format(Number(removeGST(totalPrice).toFixed(2)));
-  }, [totalPrice]);
+    }).format(Number(baseTotal.toFixed(2)));
+  }, [totalPrice, selectedVariant, product, quantity]);
 
   // Reset state when modal opens
   useEffect(() => {
@@ -253,7 +268,7 @@ export const VariantSelectionModal: React.FC<VariantSelectionModalProps> = ({
             </div>
           </div>
 
-          {/* Variant List */}
+         {/* Variant List */}
           {variants.length > 0 && (
             <div className="space-y-2">
               <h4 className="text-sm font-medium text-gray-700">
@@ -264,6 +279,8 @@ export const VariantSelectionModal: React.FC<VariantSelectionModalProps> = ({
                 selectedVariantId={selectedVariantId}
                 onSelect={handleVariantSelect}
                 disabled={isProcessing}
+                gstPercentage={Number((product as any)?.gstPercentage) || 0}
+                isGstInclusive={(product as any)?.isGstInclusive ?? true}
               />
             </div>
           )}

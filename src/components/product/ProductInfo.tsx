@@ -1,20 +1,18 @@
-// src\components\product\ProductInfo.tsx
+// src/components/product/ProductInfo.tsx
 "use client";
 
-import { useEffect, useState } from "react";
-import { ShoppingCart, Zap, Loader2 } from "lucide-react"; // Imported Loader2
+import { useEffect, useState, useMemo } from "react";
+import { ShoppingCart, Zap, Loader2 } from "lucide-react";
 import FeatureHighlights from "@/components/ui/FeatureHighlights";
-import { useCartStore } from "@/store/useCartStore"; // 1. Import Zustand store
+import { useCartStore } from "@/store/useCartStore";
 import { AddToCartButton } from "./AddToCartButton";
 import StickyAddToCart from "./StickyAddToCart";
 import { analytics } from "@/services/analytics.service";
 
-
 export default function ProductInfo({ product }: { product: any }) {
   const [quantity, setQuantity] = useState(1);
-  const [isAdding, setIsAdding] = useState(false); // 2. Add loading state
+  const [isAdding, setIsAdding] = useState(false);
 
-  // 3. Variant state management to prevent API failures
   const [selectedVariant, setSelectedVariant] = useState<any>(
     product.variants?.length > 0 ? product.variants[0] : null,
   );
@@ -41,56 +39,78 @@ export default function ProductInfo({ product }: { product: any }) {
     );
   };
 
-   
-    // ✅ Track variant selection
-    useEffect(() => {
-      if (selectedVariant && product) {
-        analytics.trackCustomEvent("variant_selected", {
-          product_id: product.id,
-          product_name: product.name,
-          variant_id: selectedVariant.id,
-          variant_name: selectedVariant.name,
-          price: selectedVariant.price,
-          stock: selectedVariant.stock,
-        });
-      }
-    }, [selectedVariant]);
-  
-    // ✅ Track quantity changes
-    useEffect(() => {
-      if (quantity > 0 && product) {
-        analytics.trackCustomEvent("quantity_changed", {
-          product_id: product.id,
-          product_name: product.name,
-          variant_id: selectedVariant?.id,
-          quantity: quantity,
-          price: activePrice,
-        });
-      }
-    }, [quantity]);
-  
+  // 🔥 DYNAMIC GST CALCULATION HELPERS
+  const gstPercentage = Number(product?.gstPercentage) || 0;
+  const isGstInclusive = product?.isGstInclusive ?? true;
 
- 
-  // STRICT BACKWARD COMPATIBILITY RULE ON FRONTEND
-  const activePrice = selectedVariant?.price ?? 0;
-  const activeOldPrice = selectedVariant?.oldPrice ?? 0;
-// ✅ Track product view when component mounts
-    useEffect(() => {
-      if (product) {
-        analytics.trackProductView({
-          id: product.id,
-          name: product.name,
-          category: product.category?.name || "Uncategorized",
-          price: activePrice,
-          brand: "Store",
-        });
-      }
-    }, [product,activePrice]);
-  
+  const rawPrice = selectedVariant?.price ?? 0;
+  const rawOldPrice = selectedVariant?.oldPrice ?? 0;
+
+  // Exact math: Show base price everywhere
+  const activePrice =
+    selectedVariant?.basePrice !== undefined
+      ? selectedVariant.basePrice
+      : Math.round(
+          isGstInclusive
+            ? rawPrice - rawPrice * (gstPercentage / 100)
+            : rawPrice,
+        );
+
+  const activeOldPrice =
+    selectedVariant?.oldBasePrice !== undefined
+      ? selectedVariant.oldBasePrice
+      : rawOldPrice
+        ? Math.round(
+            isGstInclusive
+              ? rawOldPrice - rawOldPrice * (gstPercentage / 100)
+              : rawOldPrice,
+          )
+        : 0;
+
   const discount =
     activeOldPrice > activePrice
       ? Math.round(((activeOldPrice - activePrice) / activeOldPrice) * 100)
       : 0;
+
+  // Track variant selection
+  useEffect(() => {
+    if (selectedVariant && product) {
+      analytics.trackCustomEvent("variant_selected", {
+        product_id: product.id,
+        product_name: product.name,
+        variant_id: selectedVariant.id,
+        variant_name: selectedVariant.name,
+        price: selectedVariant.price,
+        stock: selectedVariant.stock,
+      });
+    }
+  }, [selectedVariant, product]);
+
+  // Track quantity changes
+  useEffect(() => {
+    if (quantity > 0 && product) {
+      analytics.trackCustomEvent("quantity_changed", {
+        product_id: product.id,
+        product_name: product.name,
+        variant_id: selectedVariant?.id,
+        quantity: quantity,
+        price: activePrice,
+      });
+    }
+  }, [quantity, product, activePrice, selectedVariant]);
+
+  // Track product view when component mounts
+  useEffect(() => {
+    if (product) {
+      analytics.trackProductView({
+        id: product.id,
+        name: product.name,
+        category: product.category?.name || "Uncategorized",
+        price: activePrice,
+        brand: "Store",
+      });
+    }
+  }, [product, activePrice]);
 
   return (
     <div className="flex flex-col space-y-6">
@@ -100,12 +120,12 @@ export default function ProductInfo({ product }: { product: any }) {
           {product.name}
         </h1>
 
-    {/* Subtitle */}
-    {product.subtitle && (
-      <p className="mt-2 text-sm md:text-base text-gray-500 font-normal leading-relaxed line-clamp-2 break-words max-w-2xl">
-        {product.subtitle}
-      </p>
-    )}
+        {/* Subtitle */}
+        {product.subtitle && (
+          <p className="mt-2 text-sm md:text-base text-gray-500 font-normal leading-relaxed line-clamp-2 break-words max-w-2xl">
+            {product.subtitle}
+          </p>
+        )}
         <div className="flex items-center space-x-2 mt-2">
           {renderStars(product.rating)}
           <span className="text-sm text-blue-600 hover:underline cursor-pointer font-medium">
@@ -120,7 +140,7 @@ export default function ProductInfo({ product }: { product: any }) {
           <span className="text-3xl font-bold text-gray-900">
             ₹{activePrice?.toLocaleString("en-IN") || 0}
           </span>
-          {discount > 0 && activeOldPrice && (
+          {discount > 0 && activeOldPrice > 0 && (
             <>
               <span className="text-lg text-gray-500 line-through">
                 ₹{activeOldPrice?.toLocaleString("en-IN")}
@@ -164,11 +184,14 @@ export default function ProductInfo({ product }: { product: any }) {
             product={{
               id: product.id,
               name: product.name,
-              price: activePrice,
+              price: rawPrice, // Pass the RAW price to the cart so it does math correctly
               images: product.images,
               variants: product.variants,
               stock: selectedVariant?.stock || 0,
               isCodEnabled: product.isCodEnabled,
+              // 🔥 YOU MUST PASS THESE TWO IN:
+              gstPercentage: product.gstPercentage,
+              isGstInclusive: product.isGstInclusive,
             }}
             variantId={selectedVariant?.id}
             stock={selectedVariant?.stock || 0}

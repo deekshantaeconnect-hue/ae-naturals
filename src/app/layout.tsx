@@ -14,7 +14,7 @@ import QueryProvider from "@/components/providers/QueryProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import ScrollToTopOnRouteChange from "@/components/layout/ScrollToTopOnRouteChange";
 
-import { CartDrawer } from "./cart/CartDrawer";
+import { CartDrawer } from "../components/cart/CartDrawer";
 
 import { BRAND } from "@/config/brand.config";
 

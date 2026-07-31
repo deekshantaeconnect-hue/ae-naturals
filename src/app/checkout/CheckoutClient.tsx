@@ -122,11 +122,30 @@ export default function CheckoutClient() {
 
   const debounceTimer = useRef<NodeJS.Timeout | null>(null);
 
-  // ---------------- TOTALS ----------------
+  // 🔥 DYNAMIC GST TOTALS CALCULATION (EXACT FLAT % MATH)
+  const { cartTotal, baseTotal, gstTotal } = items.reduce(
+    (acc, item) => {
+      const enteredPrice = item.price || 0;
+      const gstPercentage = Number((item as any).gstPercentage) || 0;
+      const isGstInclusive = (item as any).isGstInclusive ?? true;
 
-  const cartTotal = items.reduce(
-    (acc, item) => acc + item.price * item.quantity,
-    0,
+      const finalPrice = isGstInclusive 
+        ? enteredPrice 
+        : enteredPrice + (enteredPrice * (gstPercentage / 100));
+        
+      const basePrice = isGstInclusive 
+        ? enteredPrice - (enteredPrice * (gstPercentage / 100)) 
+        : enteredPrice;
+        
+      const gstAmount = finalPrice - basePrice;
+
+      return {
+        cartTotal: acc.cartTotal + finalPrice * item.quantity,
+        baseTotal: acc.baseTotal + basePrice * item.quantity,
+        gstTotal: acc.gstTotal + gstAmount * item.quantity,
+      };
+    },
+    { cartTotal: 0, baseTotal: 0, gstTotal: 0 }
   );
 
   const grandTotal =
@@ -230,19 +249,11 @@ export default function CheckoutClient() {
 
       const data: ShippingResponse = response?.data;
 
-      // =====================================
-      // GLOBAL FLAGS
-      // =====================================
-
       setShowEstimation(data?.showEstimation ?? true);
 
       setFreeDeliveryThreshold(Number(data?.freeDeliveryThreshold || 500));
       setCodExtraCharge(Number(data?.codExtraCharge || 0));
       setIsBypass(Boolean(data?.bypass));
-
-      // =====================================
-      // PARSE ALL OPTIONS (BYPASS & LIVE)
-      // =====================================
 
       const parsedOptions: CourierOption[] = (data?.options || [])
         .filter((o: any) => o)
@@ -274,7 +285,6 @@ export default function CheckoutClient() {
       if (combinedOptions.length > 0) {
         setCourierOptions(combinedOptions);
 
-        // Preserve user's previous selection if it still exists
         const previousSelection = combinedOptions.find(
           (o) => o.courierPartnerId === selectedCourierId,
         );
@@ -310,10 +320,6 @@ export default function CheckoutClient() {
 
         return;
       }
-
-      // =====================================
-      // FALLBACK SINGLE COURIER
-      // =====================================
 
       if (data?.courierPartnerId || data?.shippingCost !== undefined) {
         const fallbackId = String(data.courierPartnerId || "default").trim();
@@ -693,8 +699,8 @@ export default function CheckoutClient() {
           </form>
         )}
       </div>
-      {/* RIGHT */}
 
+      {/* RIGHT: Order Summary & Delivery Options */}
       <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm sticky top-24">
         <h2 className="text-xl font-bold mb-5">Order Summary</h2>
 
@@ -818,24 +824,39 @@ export default function CheckoutClient() {
           </div>
         </div>
 
-        {/* ITEMS */}
+        {/* ITEMS (Partitioned with Base Price breakdown per item) */}
+        <div className="space-y-3 max-h-48 overflow-y-auto pr-2 mb-6 border-b pb-4">
+          <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Item Breakdown (Base Price)</p>
+          {items.map((item) => {
+            const gstPercentage = Number((item as any).gstPercentage) || 0;
+            const isGstInclusive = (item as any).isGstInclusive ?? true;
+            const enteredPrice = item.price || 0;
+            
+            // Calculate Base Price for the item
+            const basePrice = isGstInclusive 
+              ? enteredPrice - (enteredPrice * (gstPercentage / 100)) 
+              : enteredPrice;
 
-        <div className="space-y-3 max-h-40 overflow-y-auto pr-2 mb-6">
-          {items.map((item) => (
-            <div
-              key={`${item.productId}-${item.variantId}`}
-              className="flex justify-between text-sm"
-            >
-              <span className="text-gray-700 truncate pr-4">
-                {item.name}
-                <span className="text-gray-400"> x{item.quantity}</span>
-              </span>
+            return (
+              <div
+                key={`${item.productId}-${item.variantId}`}
+                className="flex justify-between items-center text-sm bg-gray-50/50 p-2.5 rounded-xl border border-gray-100"
+              >
+                <div className="flex flex-col pr-2">
+                  <span className="text-gray-800 font-semibold truncate max-w-[200px]">
+                    {item.name}
+                  </span>
+                  <span className="text-xs text-gray-400">
+                    Qty: {item.quantity} {gstPercentage > 0 ? `• GST: ${gstPercentage}%` : ''}
+                  </span>
+                </div>
 
-              <span className="font-medium">
-                ₹{(item.price * item.quantity).toFixed(2)}
-              </span>
-            </div>
-          ))}
+                <span className="font-bold text-gray-900">
+                  ₹{(basePrice * item.quantity).toFixed(2)}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         {/* FULFILLMENT / DELIVERY METHODS */}
@@ -989,50 +1010,36 @@ export default function CheckoutClient() {
           </div>
         </div>
 
-        {/* TOTALS */}
-
+        {/* TOTALS & CALCULATION PARTITION PERSPECTIVE */}
         <div className="space-y-3 border-t pt-5">
-          <div className="border-t pt-3 text-sm text-gray-600 space-y-2">
-            <div className="flex justify-between">
-              <span>Subtotal (Base)</span>
-              <span>₹{(cartTotal / 1.18).toFixed(2)}</span>
+          <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-2.5">
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Price Calculation Breakdown</p>
+            
+            <div className="flex justify-between text-sm text-gray-700">
+              <span>Items Base Subtotal</span>
+              <span className="font-medium">₹{baseTotal.toFixed(2)}</span>
             </div>
 
-            <div className="flex justify-between">
-              <span>GST (18%)</span>
-              <span>₹{(cartTotal - cartTotal / 1.18).toFixed(2)}</span>
+            <div className="flex justify-between text-sm text-gray-700">
+              <span>Estimated Taxes (GST)</span>
+              <span className="font-medium">+ ₹{gstTotal.toFixed(2)}</span>
             </div>
+
+            <div className="flex justify-between text-sm text-gray-700 border-t border-gray-200 pt-2">
+              <span>Shipping Charges</span>
+              <span className="font-medium">{shippingCost === 0 ? "FREE" : `+ ₹${shippingCost.toFixed(2)}`}</span>
+            </div>
+
+            {paymentMethod === "COD" && codExtraCharge > 0 && (
+              <div className="flex justify-between text-sm text-orange-600">
+                <span>COD Handling Fee</span>
+                <span className="font-medium">+ ₹{codExtraCharge.toFixed(2)}</span>
+              </div>
+            )}
           </div>
-          {/* <div className="flex justify-between text-sm text-gray-600">
-            <span>Subtotal</span>
 
-            <span>₹{cartTotal.toFixed(2)}</span>
-          </div> */}
-
-          {/* <div className="flex justify-between text-sm text-gray-600">
-            <span>Delivery Charges</span>
-
-            <span
-              className={
-                shippingCost === 0
-                  ? "text-green-600 font-semibold"
-                  : "font-medium"
-              }
-            >
-              {shippingCost === 0 ? "FREE" : `₹${shippingCost.toFixed(2)}`}
-            </span>
-          </div> */}
-          {paymentMethod === "COD" && codExtraCharge > 0 && (
-            <div className="flex justify-between text-sm text-orange-600">
-              <span>COD Handling Charges</span>
-
-              <span className="font-medium">₹{codExtraCharge.toFixed(2)}</span>
-            </div>
-          )}
-
-          <div className="flex justify-between font-bold text-lg border-t pt-4">
-            <span>Total</span>
-
+          <div className="flex justify-between font-extrabold text-xl border-t pt-4 px-1">
+            <span>Grand Total</span>
             <span className="text-[#217A6E]">₹{grandTotal.toFixed(2)}</span>
           </div>
         </div>

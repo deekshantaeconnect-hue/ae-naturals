@@ -1,23 +1,36 @@
 // src/components/product/VariantCard.tsx
+
 "use client";
 
 import React, { useMemo, memo } from "react";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 import { ProductVariant } from "@/types/product";
-import { removeGST, getGSTAmount } from "@/utils/gst";
 
 interface VariantCardProps {
-  variant: ProductVariant;
+  // Extend the base type to safely accept the new GST fields from the API
+  variant: ProductVariant & {
+    basePrice?: number;
+    oldBasePrice?: number;
+    gstPercentage?: number;
+    isGstInclusive?: boolean;
+  };
   isSelected: boolean;
   onSelect: (variantId: string) => void;
   disabled?: boolean;
+  // 🔥 1. Add these properties to the interface props
+  gstPercentage?: number;
+  isGstInclusive?: boolean;
 }
 
 export const VariantCard = memo<VariantCardProps>(
-  ({ variant, isSelected, onSelect, disabled = false }) => {
+  ({ variant, isSelected, onSelect, disabled = false, gstPercentage: propGstPercentage, isGstInclusive: propIsGstInclusive }) => {
     const isOutOfStock = variant.stock <= 0;
     const isDisabled = disabled || isOutOfStock;
+
+    // 🔥 2. Resolve GST details from variant or props fallback
+    const gstPercentage = Number(variant.gstPercentage ?? propGstPercentage) || 0;
+    const isGstInclusive = variant.isGstInclusive ?? propIsGstInclusive ?? true;
 
     const discount = useMemo(() => {
       if (variant.oldPrice && variant.oldPrice > variant.price) {
@@ -28,22 +41,36 @@ export const VariantCard = memo<VariantCardProps>(
       return 0;
     }, [variant.oldPrice, variant.price]);
 
+    // Calculate dynamic base price based on GST inclusivity
+    const basePrice = useMemo(() => {
+      if (variant.basePrice !== undefined) return variant.basePrice;
+      
+      return isGstInclusive ? variant.price - (variant.price * (gstPercentage / 100)) : variant.price;
+    }, [variant, gstPercentage, isGstInclusive]);
+
+    const oldBasePrice = useMemo(() => {
+      if (!variant.oldPrice) return null;
+      if (variant.oldBasePrice !== undefined) return variant.oldBasePrice;
+      
+      return isGstInclusive ? variant.oldPrice - (variant.oldPrice * (gstPercentage / 100)) : variant.oldPrice;
+    }, [variant, gstPercentage, isGstInclusive]);
+
     const formattedPrice = useMemo(() => {
       return new Intl.NumberFormat("en-IN", {
         style: "currency",
         currency: "INR",
         maximumFractionDigits: 0,
-      }).format(removeGST(variant.price));
-    }, [variant.price]);
+      }).format(basePrice);
+    }, [basePrice]);
 
     const formattedOldPrice = useMemo(() => {
-      if (!variant.oldPrice) return null;
+      if (!oldBasePrice) return null;
       return new Intl.NumberFormat("en-IN", {
         style: "currency",
         currency: "INR",
         maximumFractionDigits: 0,
-      }).format(removeGST(variant.oldPrice));
-    }, [variant.oldPrice]);
+      }).format(oldBasePrice);
+    }, [oldBasePrice]);
 
     const handleSelect = () => {
       if (!isDisabled) {
