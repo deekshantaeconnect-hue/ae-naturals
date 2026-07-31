@@ -14,7 +14,7 @@ import QueryProvider from "@/components/providers/QueryProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import ScrollToTopOnRouteChange from "@/components/layout/ScrollToTopOnRouteChange";
 
-import { CartDrawer } from "./cart/CartDrawer";
+import { CartDrawer } from "../components/cart/CartDrawer";
 
 import { BRAND } from "@/config/brand.config";
 
@@ -25,7 +25,8 @@ import { Toaster } from "sonner";
 // Observability
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { AnalyticsProvider } from "@/components/AnalyticsProvider.tsx";
+import { AnalyticsProvider } from "@/components/AnalyticsProvider";
+import DynamicAnalytics from '@/components/DynamicAnalytics';
 
 const googleSans = localFont({
   src: "../fonts/GoogleSansFlex.ttf",
@@ -90,6 +91,7 @@ export default function RootLayout({
               {/* Main Content */}
               <main className="flex flex-1 flex-col w-full">
                 <Toaster position="top-center" richColors />
+                <DynamicAnalytics />
                 {children}
               </main>
 

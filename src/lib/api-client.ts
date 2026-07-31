@@ -63,6 +63,17 @@ apiClient.interceptors.request.use((config) => {
 
     // Add the header expected by the backend
     config.headers["x-session-id"] = sessionId;
+
+    // Attach Device ID
+    let deviceId = localStorage.getItem("ae_device_id");
+    if (!deviceId) {
+      deviceId = typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `device_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      localStorage.setItem("ae_device_id", deviceId);
+    }
+    config.headers["x-device-id"] = deviceId;
+    config.headers["x-device-name"] = navigator.userAgent || "Web Browser";
   }
     config.headers["x-store-slug"] = BRAND.useStoreName;
 

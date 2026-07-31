@@ -1,19 +1,19 @@
-// src/components/product/VariantSelectionModal.tsx (FIXED)
-'use client';
+// src/components/product/VariantSelectionModal.tsx
+"use client";
 
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import Image from 'next/image';
-import { Star, AlertCircle } from 'lucide-react';
-import { Modal } from '@/components/ui/Modal';
-import { VariantList } from './VariantList';
-import { QuantitySelector } from './QuantitySelector';
-import { ModalProduct, Product, ProductVariant } from '@/types/product';
-import { useToast } from '@/hooks/useToast';
-import { cn } from '@/lib/utils';
-import { 
-  normalizeMediaCollection, 
-  resolveFirstProductImage 
-} from '@/utils/media-normalization';
+import React, { useState, useCallback, useMemo, useEffect } from "react";
+import Image from "next/image";
+import { Star, AlertCircle } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { VariantList } from "./VariantList";
+import { QuantitySelector } from "./QuantitySelector";
+import { ModalProduct, ProductVariant } from "@/types/product";
+import { useToast } from "@/hooks/useToast";
+import { cn } from "@/lib/utils";
+import {
+  normalizeMediaCollection,
+  resolveFirstProductImage,
+} from "@/utils/media-normalization";
 
 interface VariantSelectionModalProps {
   isOpen: boolean;
@@ -32,7 +32,9 @@ export const VariantSelectionModal: React.FC<VariantSelectionModalProps> = ({
   onAddToCart,
   isProcessing: externalProcessing = false,
 }) => {
-  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
+    null,
+  );
   const [quantity, setQuantity] = useState(1);
   const [internalProcessing, setInternalProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,20 +44,20 @@ export const VariantSelectionModal: React.FC<VariantSelectionModalProps> = ({
 
   // Get selected variant
   const selectedVariant = useMemo(
-    () => variants.find(v => v.id === selectedVariantId) || null,
-    [variants, selectedVariantId]
+    () => variants.find((v) => v.id === selectedVariantId) || null,
+    [variants, selectedVariantId],
   );
 
   // Check if variant is out of stock
   const isOutOfStock = useMemo(
-    () => selectedVariant ? selectedVariant.stock <= 0 : false,
-    [selectedVariant]
+    () => (selectedVariant ? selectedVariant.stock <= 0 : false),
+    [selectedVariant],
   );
 
   // Max quantity available
   const maxQuantity = useMemo(
     () => selectedVariant?.stock || 0,
-    [selectedVariant]
+    [selectedVariant],
   );
 
   // Price calculations
@@ -74,30 +76,46 @@ export const VariantSelectionModal: React.FC<VariantSelectionModalProps> = ({
 
   // Formatted prices
   const formattedPrice = useMemo(() => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
       maximumFractionDigits: 0,
     }).format(price);
   }, [price]);
 
+  
   const formattedTotal = useMemo(() => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
+    let baseTotal = 0;
+
+    // Prioritize backend calculated basePrice if it exists
+    if ((selectedVariant as any)?.basePrice !== undefined) {
+      baseTotal = (selectedVariant as any).basePrice * quantity;
+    } else {
+      // Fallback calculation using dynamic product fields (Flat % deduction)
+      const gstPercentage = Number((product as any)?.gstPercentage) || 0;
+      const isGstInclusive = (product as any)?.isGstInclusive ?? true;
+
+      baseTotal = isGstInclusive
+        ? totalPrice - (totalPrice * (gstPercentage / 100))
+        : totalPrice;
+    }
+
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
       maximumFractionDigits: 0,
-    }).format(totalPrice);
-  }, [totalPrice]);
+    }).format(Number(baseTotal.toFixed(2)));
+  }, [totalPrice, selectedVariant, product, quantity]);
 
   // Reset state when modal opens
   useEffect(() => {
     if (isOpen) {
       setError(null);
       setQuantity(1);
-      
+
       // Auto-select first in-stock variant if none selected
       if (!selectedVariantId) {
-        const firstInStock = variants.find(v => v.stock > 0);
+        const firstInStock = variants.find((v) => v.stock > 0);
         if (firstInStock) {
           setSelectedVariantId(firstInStock.id);
         }
@@ -121,12 +139,12 @@ export const VariantSelectionModal: React.FC<VariantSelectionModalProps> = ({
   // Handle add to cart
   const handleAddToCart = useCallback(async () => {
     if (!selectedVariantId) {
-      setError('Please select a variant');
+      setError("Please select a variant");
       return;
     }
 
     if (isOutOfStock) {
-      setError('This variant is out of stock');
+      setError("This variant is out of stock");
       return;
     }
 
@@ -140,10 +158,10 @@ export const VariantSelectionModal: React.FC<VariantSelectionModalProps> = ({
 
     try {
       await onAddToCart(selectedVariantId, quantity);
-      showToast(`${product.name} added to cart`, 'success');
+      showToast(`${product.name} added to cart`, "success");
       onClose();
     } catch (err: any) {
-      setError(err.userMessage || err.message || 'Failed to add to cart');
+      setError(err.userMessage || err.message || "Failed to add to cart");
     } finally {
       setInternalProcessing(false);
     }
@@ -162,28 +180,30 @@ export const VariantSelectionModal: React.FC<VariantSelectionModalProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isOpen) return;
-      
-      if (e.key === 'Enter' && !isProcessing && !isOutOfStock && selectedVariantId) {
+
+      if (
+        e.key === "Enter" &&
+        !isProcessing &&
+        !isOutOfStock &&
+        selectedVariantId
+      ) {
         handleAddToCart();
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, isProcessing, isOutOfStock, selectedVariantId, handleAddToCart]);
 
- const normalizedMedia = useMemo(() => {
-  return normalizeMediaCollection(product.images);
-}, [product.images]);
+  const normalizedMedia = useMemo(() => {
+    return normalizeMediaCollection(product.images);
+  }, [product.images]);
 
-const productImage = useMemo(() => {
-  return resolveFirstProductImage(normalizedMedia);
-}, [normalizedMedia]);
+  const productImage = useMemo(() => {
+    return resolveFirstProductImage(normalizedMedia);
+  }, [normalizedMedia]);
 
-const safeImageUrl =
-  productImage ||
-  "/placeholder-product.png";
-
+  const safeImageUrl = productImage || "/placeholder-product.png";
 
   return (
     <Modal
@@ -196,7 +216,10 @@ const safeImageUrl =
       <div className="flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex-shrink-0 p-4 md:p-6 border-b border-gray-100">
-          <h2 id="variant-modal-title" className="text-xl font-bold text-gray-900">
+          <h2
+            id="variant-modal-title"
+            className="text-xl font-bold text-gray-900"
+          >
             Select Product Variant
           </h2>
         </div>
@@ -214,9 +237,9 @@ const safeImageUrl =
                 onError={(e) => {
                   // Fallback on error
                   const target = e.target as HTMLImageElement;
-                  target.src = '/placeholder-product.png';
+                  target.src = "/placeholder-product.png";
                 }}
-                unoptimized={safeImageUrl.startsWith('data:')}
+                unoptimized={safeImageUrl.startsWith("data:")}
               />
             </div>
 
@@ -245,7 +268,7 @@ const safeImageUrl =
             </div>
           </div>
 
-          {/* Variant List */}
+         {/* Variant List */}
           {variants.length > 0 && (
             <div className="space-y-2">
               <h4 className="text-sm font-medium text-gray-700">
@@ -256,6 +279,8 @@ const safeImageUrl =
                 selectedVariantId={selectedVariantId}
                 onSelect={handleVariantSelect}
                 disabled={isProcessing}
+                gstPercentage={Number((product as any)?.gstPercentage) || 0}
+                isGstInclusive={(product as any)?.isGstInclusive ?? true}
               />
             </div>
           )}
@@ -297,13 +322,13 @@ const safeImageUrl =
                 quantity > maxQuantity
               }
               className={cn(
-                'w-full sm:flex-1 py-3 px-6 rounded-xl font-bold text-white',
-                'transition-all duration-200',
-                'focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#006044]',
-                'disabled:opacity-50 disabled:cursor-not-allowed',
+                "w-full sm:flex-1 py-3 px-6 rounded-xl font-bold text-white",
+                "transition-all duration-200",
+                "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#006044]",
+                "disabled:opacity-50 disabled:cursor-not-allowed",
                 isOutOfStock || !selectedVariantId
-                  ? 'bg-gray-400 hover:bg-gray-400'
-                  : 'bg-[#006044] hover:bg-[#004d36] active:scale-[0.98]'
+                  ? "bg-gray-400 hover:bg-gray-400"
+                  : "bg-[#006044] hover:bg-[#004d36] active:scale-[0.98]",
               )}
             >
               {isProcessing ? (
@@ -312,12 +337,13 @@ const safeImageUrl =
                   <span>Adding...</span>
                 </div>
               ) : isOutOfStock ? (
-                'Out of Stock'
+                "Out of Stock"
               ) : !selectedVariantId ? (
-                'Select a Variant'
+                "Select a Variant"
               ) : (
                 <span>
-                  Add {quantity} Item{quantity > 1 ? 's' : ''} • {formattedTotal}
+                  Add {quantity} Item{quantity > 1 ? "s" : ""} •{" "}
+                  {formattedTotal}
                 </span>
               )}
             </button>

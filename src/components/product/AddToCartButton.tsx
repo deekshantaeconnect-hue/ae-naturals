@@ -21,6 +21,9 @@ interface AddToCartButtonProps {
     subtitle?: string;
     rating?: number;
     reviewCount?: number;
+    // 🔥 1. ADD GST PROPS HERE
+    gstPercentage?: number;
+    isGstInclusive?: boolean;
   };
   variantId?: string;
   stock?: number;
@@ -28,7 +31,7 @@ interface AddToCartButtonProps {
 }
 
 // Helper to convert product to ModalProduct
-const toModalProduct = (product: AddToCartButtonProps['product']): ModalProduct => {
+const toModalProduct = (product: AddToCartButtonProps['product']): ModalProduct & { gstPercentage?: number; isGstInclusive?: boolean } => {
   return {
     id: product.id,
     name: product.name,
@@ -38,6 +41,9 @@ const toModalProduct = (product: AddToCartButtonProps['product']): ModalProduct 
     reviewCount: product.reviewCount,
     isCodEnabled: product.isCodEnabled,
     variants: product.variants,
+    // 🔥 2. PASS GST TO MODAL
+    gstPercentage: product.gstPercentage,
+    isGstInclusive: product.isGstInclusive,
   };
 };
 
@@ -127,6 +133,9 @@ export const AddToCartButton: React.FC<AddToCartButtonProps> = ({
           image: product.images?.[0] || '',
           quantity: quantity,
           isCodEnabled: product.isCodEnabled,
+          // 🔥 3. PASS TO ZUSTAND STORE
+          gstPercentage: product.gstPercentage || 0,
+          isGstInclusive: product.isGstInclusive ?? true,
         });
       } catch (err: any) {
         setError(err.message || 'Failed to add to cart');
@@ -170,6 +179,9 @@ export const AddToCartButton: React.FC<AddToCartButtonProps> = ({
           image: product.images?.[0] || '',
           quantity: 1,
           isCodEnabled: product.isCodEnabled,
+          // 🔥 4. PASS TO ZUSTAND STORE
+          gstPercentage: product.gstPercentage || 0,
+          isGstInclusive: product.isGstInclusive ?? true,
         });
       } catch (err: any) {
         setError(err.message || 'Failed to add to cart');

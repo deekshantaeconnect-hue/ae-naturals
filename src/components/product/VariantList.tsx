@@ -10,6 +10,9 @@ interface VariantListProps {
   selectedVariantId: string | null;
   onSelect: (variantId: string) => void;
   disabled?: boolean;
+  // 🔥 1. Add GST props here
+  gstPercentage?: number;
+  isGstInclusive?: boolean;
 }
 
 export const VariantList: React.FC<VariantListProps> = ({
@@ -17,6 +20,8 @@ export const VariantList: React.FC<VariantListProps> = ({
   selectedVariantId,
   onSelect,
   disabled = false,
+  gstPercentage = 0,
+  isGstInclusive = true,
 }) => {
   // Sort variants: in-stock first, then by price
   const sortedVariants = useMemo(() => {
@@ -44,6 +49,9 @@ export const VariantList: React.FC<VariantListProps> = ({
           isSelected={selectedVariantId === variant.id}
           onSelect={handleSelect}
           disabled={disabled}
+          // 🔥 2. Pass GST props down to VariantCard
+          gstPercentage={gstPercentage}
+          isGstInclusive={isGstInclusive}
         />
       ))}
     </div>

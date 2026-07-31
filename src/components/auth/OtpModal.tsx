@@ -168,27 +168,29 @@ export function OtpModal({
   // =========================
 
   const sendOtpMutation = useMutation({
-    mutationFn: (id: string) =>
-      apiClient.post("/auth/send-otp", {
-        identifier: id,
-        type: id.includes("@") ? "email" : "phone",
-      }),
+  mutationFn: (id: string) => {
+    const value = id.trim();
 
-    onSuccess: () => {
-      setStep(2);
+    // Decide whether the input is a phone or email
+    const type = /^[0-9+\-\s()]+$/.test(value) ? "phone" : "email";
 
-      setOtp(Array(OTP_LENGTH).fill(""));
+    return apiClient.post("/auth/send-otp", {
+      identifier: value,
+      type,
+    });
+  },
 
-      setRateLimitMessage("");
+  onSuccess: () => {
+    setStep(2);
+    setOtp(Array(OTP_LENGTH).fill(""));
+    setRateLimitMessage("");
+    startCooldown();
+    toast.success("OTP sent successfully!");
+  },
 
-      startCooldown();
-
-      toast.success("OTP sent successfully!");
-    },
-
-    onError: (err: any) =>
-      handleApiError(err, "Failed to send OTP"),
-  });
+  onError: (err: any) =>
+    handleApiError(err, "Failed to send OTP"),
+});
 
   // =========================
   // VERIFY OTP
